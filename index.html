@@ -18,12 +18,12 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=4.7_lpj_formal">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.8_mobile_ui_polish">
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=4.7_lpj_formal"></script>
-    <script src="assets/js/storage.js?v=4.7_lpj_formal"></script>
-    <script src="assets/js/auth.js?v=4.7_lpj_formal"></script>
+    <script src="assets/js/cloud-sync.js?v=4.8_mobile_ui_polish"></script>
+    <script src="assets/js/storage.js?v=4.8_mobile_ui_polish"></script>
+    <script src="assets/js/auth.js?v=4.8_mobile_ui_polish"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -38,14 +38,14 @@
     <!-- ============================================================ -->
     <header id="app-header" class="bg-white/95 border-b border-slate-200 shadow-sm">
         <div
-            class="header-inner max-w-screen-2xl mx-auto px-4 py-2 flex items-center justify-between gap-3 flex-wrap lg:flex-nowrap">
+            class="header-inner max-w-screen-2xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap lg:flex-nowrap">
             <!-- 1. Sisi Kiri: Identitas Aplikasi -->
             <div class="flex items-center gap-2 shrink-0">
-                <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
-                    <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
+                <div class="w-8 h-8 sm:w-9 sm:h-9 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center shadow-sm">
+                    <i data-lucide="wallet" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
                 </div>
-                <div class="leading-tight hidden min-[420px]:block">
-                    <h1 class="text-sm font-bold text-slate-800">E-Bendahara</h1>
+                <div class="leading-tight">
+                    <h1 class="text-sm font-extrabold text-slate-800 tracking-tight">E-Bendahara</h1>
                     <p class="text-[10px] text-slate-400 font-medium">Kas Asrama & Pondok</p>
                 </div>
             </div>
@@ -123,41 +123,43 @@
     <!-- TOOLBAR — Judul Halaman + Dropdown Periode + Tombol           -->
     <!-- ============================================================ -->
     <div id="toolbar-area" class="bg-white border-b border-slate-200">
-        <div class="max-w-screen-2xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="max-w-screen-2xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
             <!-- Judul halaman aktif -->
-            <h2 id="page-title" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
                 <i data-lucide="layout-dashboard" class="w-5 h-5 text-blue-500"></i>
                 Dashboard Ringkasan Kas
             </h2>
 
             <!-- Controls -->
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                 <!-- Dropdown Periode & Tombol Hapus Periode Aktif -->
-                <div class="flex items-center gap-1.5">
-                    <select id="periode-select" class="quick-input text-sm font-medium min-w-[210px]"
+                <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                    <select id="periode-select" class="quick-input text-sm font-semibold flex-1 sm:min-w-[210px] bg-slate-50/80"
                         onchange="onPeriodeChange()">
                         <option value="">Memuat periode...</option>
                     </select>
                     <!-- Tombol Ikon Hapus Periode Aktif -->
                     <button id="btn-hapus-periode"
-                        class="p-2 text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition"
+                        class="p-2.5 sm:p-2 text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl sm:rounded-lg transition shrink-0"
                         title="Hapus Periode Aktif" onclick="konfirmasiHapusPeriode()">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                 </div>
 
-                <!-- Tombol Cetak LPJ -->
-                <button class="btn-primary" onclick="openModalCetakLPJ()">
-                    <i data-lucide="printer" class="w-4 h-4"></i>
-                    Cetak LPJ
-                </button>
+                <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                    <!-- Tombol Cetak LPJ -->
+                    <button class="btn-primary justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm" onclick="openModalCetakLPJ()">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        Cetak LPJ
+                    </button>
 
-                <!-- Tombol + Tahun Ajaran -->
-                <button id="btn-tambah-periode" class="btn-primary bg-emerald-600 hover:bg-emerald-700"
-                    onclick="openModalTambahPeriode()">
-                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    Tahun Ajaran
-                </button>
+                    <!-- Tombol + Tahun Ajaran -->
+                    <button id="btn-tambah-periode" class="btn-primary bg-emerald-600 hover:bg-emerald-700 justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm"
+                        onclick="openModalTambahPeriode()">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Tahun Ajaran
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -280,26 +282,30 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
                 <!-- Kalkulator Cek Fisik Uang Tunai -->
                 <div class="kalkulator-box">
-                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2 mb-3">
-                        <i data-lucide="calculator" class="w-4 h-4 text-blue-600"></i>
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+                        <span class="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                            <i data-lucide="calculator" class="w-4 h-4 text-blue-600"></i>
+                        </span>
                         Kalkulator Cek Fisik Uang Tunai
                     </h3>
-                    <div class="flex flex-wrap items-end gap-3">
-                        <div>
-                            <label class="text-xs font-medium text-slate-500 block mb-1">Pilih Bulan</label>
-                            <select id="calc-bulan" class="quick-input text-sm" onchange="onCalcBulanChange()">
-                                <!-- Diisi JS -->
-                            </select>
+                    <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
+                        <div class="grid grid-cols-2 sm:flex sm:items-end gap-2.5 w-full sm:w-auto">
+                            <div>
+                                <label class="text-xs font-semibold text-slate-600 block mb-1">Pilih Bulan</label>
+                                <select id="calc-bulan" class="quick-input text-sm w-full sm:w-36 bg-white font-medium" onchange="onCalcBulanChange()">
+                                    <!-- Diisi JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-600 block mb-1">Tarif Kas (Rp)</label>
+                                <input type="number" id="calc-tarif" inputmode="numeric" min="0"
+                                    class="quick-input text-sm w-full sm:w-32 bg-white font-medium" value="10000"
+                                    onchange="onCalcTarifChange(true)" oninput="onCalcTarifChange(false)">
+                            </div>
                         </div>
-                        <div>
-                            <label class="text-xs font-medium text-slate-500 block mb-1">Tarif Kas (Rp)</label>
-                            <input type="number" id="calc-tarif" inputmode="numeric" min="0"
-                                class="quick-input text-sm w-32" value="10000"
-                                onchange="onCalcTarifChange(true)" oninput="onCalcTarifChange(false)">
-                        </div>
-                        <div class="flex-1 min-w-0 sm:min-w-[260px]">
+                        <div class="w-full sm:flex-1 sm:min-w-[260px]">
                             <div id="calc-result"
-                                class="bg-white rounded-xl p-3.5 border border-blue-200 shadow-sm space-y-2">
+                                class="bg-white rounded-xl p-3.5 border border-blue-200/80 shadow-sm space-y-2">
                                 <div class="flex items-center justify-between text-xs text-slate-500">
                                     <span>Target Awal (<span id="calc-total-santri">0</span> santri):</span>
                                     <span id="calc-target-awal" class="font-bold text-slate-700">Rp 0</span>
@@ -308,7 +314,7 @@
                                     <span>Sudah Terkumpul (<span id="calc-jml-sudah">0</span> santri):</span>
                                     <span id="calc-terkumpul" class="font-bold">Rp 0</span>
                                 </div>
-                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 bg-rose-50/70 -mx-1 px-2.5 py-2 rounded-lg">
                                     <div>
                                         <span
                                             class="text-[10px] font-bold text-rose-500 uppercase tracking-wider block">Sisa
@@ -421,39 +427,41 @@
         <!-- ========== TAB: BUKU KAS ========== -->
         <section id="tab-bukukas" class="tab-content hidden">
             <!-- Form Input Cepat -->
-            <div id="box-tambah-bukukas" class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
-                <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2 mb-3">
-                    <i data-lucide="plus-circle" class="w-4 h-4 text-blue-500"></i>
+            <div id="box-tambah-bukukas" class="bg-white rounded-2xl sm:rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
+                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+                    <span class="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
+                    </span>
                     Tambah Transaksi Buku Kas
                 </h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2">
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Tanggal</label>
-                        <input type="date" id="bk-tanggal" class="quick-input text-sm w-full">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2.5">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanggal</label>
+                        <input type="date" id="bk-tanggal" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[150px]">
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Nama Barang</label>
-                        <input type="text" id="bk-nama" class="quick-input text-sm w-full"
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Nama Barang</label>
+                        <input type="text" id="bk-nama" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
                             placeholder="Nama barang/uraian">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[120px]">
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Keterangan</label>
-                        <input type="text" id="bk-ket" class="quick-input text-sm w-full"
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Keterangan</label>
+                        <input type="text" id="bk-ket" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
                             placeholder="Keterangan transaksi">
                     </div>
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Debit (Rp)</label>
-                        <input type="number" id="bk-debit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28" placeholder="0" min="0">
+                    <div class="col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Debit (Rp)</label>
+                        <input type="number" id="bk-debit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Kredit (Rp)</label>
-                        <input type="number" id="bk-kredit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28" placeholder="0" min="0">
+                    <div class="col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Kredit (Rp)</label>
+                        <input type="number" id="bk-kredit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Bukti</label>
-                        <input type="text" id="bk-bukti" class="quick-input text-sm w-full lg:w-28" placeholder="Nota / -">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Bukti</label>
+                        <input type="text" id="bk-bukti" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="Nota / -">
                     </div>
-                    <button class="btn-primary col-span-2 sm:col-span-1 lg:col-span-1 justify-center" onclick="tambahBukuKas()">
+                    <button class="btn-primary col-span-2 sm:col-span-3 lg:col-span-1 justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm" onclick="tambahBukuKas()">
                         <i data-lucide="save" class="w-4 h-4"></i> Simpan
                     </button>
                 </div>
@@ -507,33 +515,35 @@
         <!-- ========== TAB: PINJAMAN ========== -->
         <section id="tab-pinjaman" class="tab-content hidden">
             <!-- Form Tambah Pinjaman -->
-            <div id="box-tambah-pinjaman" class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
-                <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2 mb-3">
-                    <i data-lucide="plus-circle" class="w-4 h-4 text-amber-500"></i>
+            <div id="box-tambah-pinjaman" class="bg-white rounded-2xl sm:rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
+                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+                    <span class="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-amber-600"></i>
+                    </span>
                     Catat Pinjaman / Kasbon Baru
                 </h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2">
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Tanggal</label>
-                        <input type="date" id="pj-tanggal" class="quick-input text-sm w-full">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2.5">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanggal</label>
+                        <input type="date" id="pj-tanggal" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[140px]">
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Nama Peminjam</label>
-                        <input type="text" id="pj-nama" class="quick-input text-sm w-full" placeholder="Nama peminjam">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Nama Peminjam</label>
+                        <input type="text" id="pj-nama" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white" placeholder="Nama peminjam">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[140px]">
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Keperluan</label>
-                        <input type="text" id="pj-keperluan" class="quick-input text-sm w-full" placeholder="Untuk apa">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Keperluan</label>
+                        <input type="text" id="pj-keperluan" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white" placeholder="Untuk apa">
                     </div>
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Total Ambil (Rp)</label>
-                        <input type="number" id="pj-jumlah" inputmode="numeric" class="quick-input text-sm w-full lg:w-32" placeholder="0" min="0">
+                    <div class="col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Total Ambil (Rp)</label>
+                        <input type="number" id="pj-jumlah" inputmode="numeric" class="quick-input text-sm w-full lg:w-32 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
-                    <div>
-                        <label class="text-xs font-medium text-slate-500 block mb-1">Tanda Bukti</label>
-                        <input type="text" id="pj-bukti" class="quick-input text-sm w-full lg:w-28" placeholder="Kwitansi">
+                    <div class="col-span-1">
+                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanda Bukti</label>
+                        <input type="text" id="pj-bukti" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="Kwitansi">
                     </div>
-                    <button class="btn-primary bg-amber-600 hover:bg-amber-700 col-span-2 sm:col-span-1 lg:col-span-1 justify-center" onclick="tambahPinjaman()">
+                    <button class="btn-primary bg-amber-600 hover:bg-amber-700 col-span-2 sm:col-span-1 lg:col-span-1 justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm" onclick="tambahPinjaman()">
                         <i data-lucide="save" class="w-4 h-4"></i> Simpan
                     </button>
                 </div>
@@ -1390,7 +1400,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=4.7_lpj_formal"></script>
+        <script src="assets/js/app.js?v=4.8_mobile_ui_polish"></script>
 </body>
 
 </html>
