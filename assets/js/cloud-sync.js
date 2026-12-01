@@ -51,6 +51,27 @@ function sanitizeCloudData(data) {
     data.periode.forEach(p => {
         if (p && typeof p === 'object') {
             p.santri_list = ensureArray(p.santri_list);
+            // Normalisasi tarif_per_bulan jika Firebase mengembalikan dalam bentuk sparse array [null, 10000, ...]
+            if (p.tarif_per_bulan) {
+                const normalizedTarif = {};
+                if (Array.isArray(p.tarif_per_bulan)) {
+                    for (let b = 1; b <= 12; b++) {
+                        const v = p.tarif_per_bulan[b];
+                        if (v !== undefined && v !== null && !isNaN(parseFloat(v))) {
+                            normalizedTarif['b' + b] = Math.max(0, parseFloat(v));
+                        }
+                    }
+                    p.tarif_per_bulan = normalizedTarif;
+                } else if (typeof p.tarif_per_bulan === 'object') {
+                    for (let b = 1; b <= 12; b++) {
+                        const v = p.tarif_per_bulan['b' + b] ?? p.tarif_per_bulan[b] ?? p.tarif_per_bulan[String(b)];
+                        if (v !== undefined && v !== null && !isNaN(parseFloat(v))) {
+                            normalizedTarif['b' + b] = Math.max(0, parseFloat(v));
+                        }
+                    }
+                    p.tarif_per_bulan = normalizedTarif;
+                }
+            }
         }
     });
     data.users = ensureArray(data.users);
@@ -133,6 +154,8 @@ const CloudSync = {
     isSyncing: false,
     syncInterval: null,
     lastSyncTime: 0,
+    _pushTimer: null,
+    hasPendingPush: false,
 
     /**
      * Inisialisasi: Gunakan DEFAULT_CLOUD_URL otomatis permanen (Zero Config)
@@ -272,18 +295,59 @@ const CloudSync = {
     },
 
     /**
+     * Jadwalkan unggah ke cloud dengan debounce agar klik beruntun terasa instan
+     * dan seluruh perubahan terkirim sekaligus tanpa saling menimpa.
+     */
+    schedulePush(delayMs = 1200) {
+        this.hasPendingPush = true;
+        if (this._pushTimer) {
+            clearTimeout(this._pushTimer);
+        }
+        this._pushTimer = setTimeout(() => {
+            this._pushTimer = null;
+            if (typeof Storage !== 'undefined' && Storage.getData) {
+                this.pushToCloud(Storage.getData());
+            }
+        }, delayMs);
+    },
+
+    /**
+     * Paksa kirim perubahan tertunda seketika (saat menutup/berpindah tab)
+     */
+    flushPendingPush() {
+        if (!this.hasPendingPush && !this._pushTimer) return;
+        if (this._pushTimer) {
+            clearTimeout(this._pushTimer);
+            this._pushTimer = null;
+        }
+        if (typeof Storage !== 'undefined' && Storage.getData) {
+            this.pushToCloud(Storage.getData(), true);
+        }
+    },
+
+    /**
      * Push data lokal ke cloud
      */
     async pushToCloud(data, force = false) {
-        if (this.isSyncing) return false;
+        if (this.isSyncing) {
+            // Jangan buang perubahan — tandai agar otomatis dikirim ulang setelah sync ini selesai
+            this.hasPendingPush = true;
+            return false;
+        }
+        if (this._pushTimer) {
+            clearTimeout(this._pushTimer);
+            this._pushTimer = null;
+        }
+        this.hasPendingPush = false;
         this.isSyncing = true;
         this.setStatus('syncing', 'Menyimpan data ke cloud...');
 
         const provider = this.getProviderInfo();
 
         try {
+            const syncTs = new Date().toISOString();
             const payload = JSON.parse(JSON.stringify(data));
-            payload.lastSavedAt = new Date().toISOString();
+            payload.lastSavedAt = syncTs;
 
             const res = await fetch(provider.writeUrl, {
                 method: provider.method,
@@ -295,9 +359,9 @@ const CloudSync = {
                 throw new Error(`HTTP ${res.status}`);
             }
 
-            // Simpan juga ke lokal data dengan timestamp yang telah terverifikasi terunggah
-            if (typeof Storage !== 'undefined' && Storage.saveLocalOnly) {
-                Storage.saveLocalOnly(payload);
+            // Hanya perbarui timestamp sinkron tanpa menimpa edit baru yang mungkin terjadi saat fetch berjalan
+            if (typeof Storage !== 'undefined' && Storage.markCloudSynced) {
+                Storage.markCloudSynced(syncTs);
             }
 
             this.lastSyncTime = Date.now();
@@ -309,6 +373,9 @@ const CloudSync = {
             return false;
         } finally {
             this.isSyncing = false;
+            if (this.hasPendingPush) {
+                this.schedulePush(400);
+            }
         }
     },
 
@@ -317,6 +384,10 @@ const CloudSync = {
      */
     async pullFromCloud(force = false) {
         if (this.isSyncing) return null;
+        // Jika ada perubahan lokal yang belum selesai diunggah, tunda tarikan otomatis agar tidak menimpa edit terbaru
+        if (!force && (this.hasPendingPush || this._pushTimer)) {
+            return null;
+        }
         this.isSyncing = true;
         this.setStatus('syncing', 'Memuat data dari cloud...');
 
@@ -361,20 +432,11 @@ const CloudSync = {
 
             // 1. Jika force, ATAU cloud lebih baru, ATAU data lokal belum lengkap/lama, ATAU lokal masih kosong
             if (force || cloudTime > localTime || (!localHasContent && cloudHasContent) || (localIsOutdated && cloudIsComplete)) {
-                if (typeof Storage !== 'undefined' && Storage.saveLocalOnly) {
-                    Storage.saveLocalOnly(cloudData);
-                }
                 this.setStatus('connected', 'Cloud Terhubung & Data Tersinkron');
                 this.isSyncing = false;
-
-                // Segera refresh periode dan tampilan tab aktif agar langsung berubah di layar
-                if (typeof loadPeriode === 'function') {
-                    try { loadPeriode(); } catch (e) { }
-                } else if (typeof renderPeriodeDropdown === 'function') {
-                    try { renderPeriodeDropdown(); } catch (e) { }
-                }
-                if (typeof renderCurrentTab === 'function') {
-                    try { renderCurrentTab(); } catch (e) { }
+                if (typeof Storage !== 'undefined' && Storage.saveLocalOnly) {
+                    // notify: true akan otomatis menyegarkan UI lewat Storage.subscribe jika halaman sudah termuat
+                    Storage.saveLocalOnly(cloudData, { notify: true });
                 }
                 return cloudData;
             }

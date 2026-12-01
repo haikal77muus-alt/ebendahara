@@ -9,7 +9,9 @@
  */
 
 const STORAGE_KEY = 'ebendahara_database_v1';
+const DEFAULT_TARIF_KAS = 10000;
 window.STORAGE_KEY = STORAGE_KEY;
+window.DEFAULT_TARIF_KAS = DEFAULT_TARIF_KAS;
 
 // Template Santri Awal: Bersih & kosong (tanpa data template / dummy santri)
 const DEFAULT_SANTRI_TEMPLATE = [];
@@ -274,9 +276,11 @@ window.promoteKamarKelas = promoteKamarKelas;
 
 const Storage = {
     subscribers: [],
+    _cache: null,
+    _idbTimer: null,
 
     /**
-     * Daftarkan pendengar (subscriber) untuk auto re-render saat data berubah
+     * Daftarkan pendengar (subscriber) untuk auto re-render saat data berubah dari cloud/luar
      */
     subscribe(callback) {
         if (typeof callback === 'function') {
@@ -291,16 +295,20 @@ const Storage = {
     },
 
     /**
-     * Inisialisasi Database: Muat data dari localStorage atau pasang default seed data
-     * Otomatis migrasikan santriList ke masing-masing objek periode jika belum ada.
+     * Inisialisasi Database: Muat data dari memori/localStorage atau pasang default seed data.
+     * Menggunakan cache memori agar pembacaan berulang berlangsung instan (tanpa JSON.parse berulang).
      */
-    init() {
+    init(forceReload = false) {
+        if (this._cache && !forceReload) {
+            return this._cache;
+        }
+
         const raw = localStorage.getItem(STORAGE_KEY);
         let data = null;
 
         if (!raw) {
             data = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-            this.saveLocalOnly(data);
+            this.saveLocalOnly(data, { notify: false });
             // Coba pulihkan cadangan dari IndexedDB jika localStorage kosong
             if (typeof IDB !== 'undefined' && IDB.load) {
                 IDB.load().then(idbData => {
@@ -310,12 +318,11 @@ const Storage = {
                         (idbData.periode && idbData.periode.some(p => p.santri_list && p.santri_list.length > 0))
                     )) {
                         console.log('[Storage] Memulihkan data dari IndexedDB...');
-                        Storage.saveLocalOnly(idbData);
-                        if (typeof renderCurrentTab === 'function') renderCurrentTab();
+                        Storage.saveLocalOnly(idbData, { notify: true });
                     }
                 }).catch(() => {});
             }
-            return data;
+            return this._cache;
         }
 
         try {
@@ -323,14 +330,14 @@ const Storage = {
             if (!data || typeof data !== 'object') {
                 console.warn('[Storage] Data rusak atau bukan objek, memasang database awal bersih');
                 data = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-                this.saveLocalOnly(data);
-                return data;
+                this.saveLocalOnly(data, { notify: false });
+                return this._cache;
             }
         } catch (e) {
             console.error('[Storage] Data rusak, mengembalikan ke data awal bersih:', e);
             data = JSON.parse(JSON.stringify(DEFAULT_SEED_DATA));
-            this.saveLocalOnly(data);
-            return data;
+            this.saveLocalOnly(data, { notify: false });
+            return this._cache;
         }
 
         // Migrasi & Validasi aman (memperbaiki tanpa menghapus data pengguna yang valid)
@@ -387,27 +394,35 @@ const Storage = {
             }
         });
 
+        this._cache = data;
         if (needsSave) {
-            this.saveLocalOnly(data);
+            this.saveLocalOnly(data, { notify: false });
         }
 
-        return data;
+        return this._cache;
     },
 
     getData() {
-        return this.init();
+        return this._cache || this.init();
+    },
+
+    scheduleIDBSave(data) {
+        if (typeof IDB === 'undefined' || !IDB.save) return;
+        if (this._idbTimer) clearTimeout(this._idbTimer);
+        this._idbTimer = setTimeout(() => {
+            this._idbTimer = null;
+            IDB.save(data).catch(() => {});
+        }, 400);
     },
 
     /**
-     * Pengaman Beforeunload & Auto-Save Sync:
-     * Memastikan state lokal tersimpan rapi dan langsung diflush ke Cloud seketika
+     * Pengaman Beforeunload / Visibilitychange:
+     * Hanya kirim ke cloud jika memang ada perubahan lokal yang tertunda
      */
     autoSaveSync() {
         try {
-            const db = this.getData();
-            this.saveLocalOnly(db);
-            if (typeof CloudSync !== 'undefined' && CloudSync.isConnected() && CloudSync.pushToCloud) {
-                CloudSync.pushToCloud(db, true);
+            if (typeof CloudSync !== 'undefined' && CloudSync.flushPendingPush) {
+                CloudSync.flushPendingPush();
             }
         } catch (e) {
             console.warn('[Storage] autoSaveSync error:', e);
@@ -415,26 +430,44 @@ const Storage = {
     },
 
     /**
-     * Simpan data hanya ke penyimpanan lokal tanpa memicu feedback push ke cloud
+     * Simpan timestamp sinkron cloud terakhir tanpa menimpa edit terbaru di memori/lokal
      */
-    saveLocalOnly(data) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        // Juga simpan ke IndexedDB sebagai cadangan
-        if (typeof IDB !== 'undefined' && IDB.save) {
-            IDB.save(data).catch(() => {});
-        }
-        this.notifySubscribers(data);
+    markCloudSynced(timestamp) {
+        const db = this.getData();
+        if (!db) return;
+        db.lastSavedAt = timestamp || new Date().toISOString();
+        this._cache = db;
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        } catch (e) {}
     },
 
     /**
-     * Simpan data: simpan ke lokal dan otomatis sinkronkan ke Cloud JSON (npoint.io)
+     * Simpan data ke cache memori + localStorage + IndexedDB (debounce)
+     */
+    saveLocalOnly(data, options = {}) {
+        const notify = (options && typeof options.notify === 'boolean') ? options.notify : true;
+        this._cache = data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        this.scheduleIDBSave(data);
+        if (notify) {
+            this.notifySubscribers(data);
+        }
+    },
+
+    /**
+     * Simpan data lokal & jadwalkan sinkronisasi cloud dengan debounce
+     * (menghindari lag dan kehilangan klik saat user melakukan banyak aksi beruntun)
      */
     saveData(data) {
-        // Update timestamp
         data.lastSavedAt = new Date().toISOString();
-        this.saveLocalOnly(data);
-        if (typeof CloudSync !== 'undefined' && CloudSync.isConnected() && CloudSync.pushToCloud) {
-            CloudSync.pushToCloud(data);
+        this.saveLocalOnly(data, { notify: false });
+        if (typeof CloudSync !== 'undefined' && CloudSync.isConnected()) {
+            if (typeof CloudSync.schedulePush === 'function') {
+                CloudSync.schedulePush(1200);
+            } else if (typeof CloudSync.pushToCloud === 'function') {
+                CloudSync.pushToCloud(data);
+            }
         }
     },
 
@@ -603,7 +636,10 @@ const Storage = {
             nama_periode,
             tipe_bulan: tipe_bulan || 'juli_juni',
             is_active: 1,
-            santri_list: copiedSantriList
+            santri_list: copiedSantriList,
+            tarif_per_bulan: (sourcePeriode && sourcePeriode.tarif_per_bulan && typeof sourcePeriode.tarif_per_bulan === 'object')
+                ? JSON.parse(JSON.stringify(sourcePeriode.tarif_per_bulan))
+                : {}
         };
         db.periode.push(newPeriode);
 
@@ -887,8 +923,104 @@ const Storage = {
     },
 
     // ========================================================
-    // MATRIKS KAS BULANAN
+    // MATRIKS KAS BULANAN & TARIF PER BULAN
     // ========================================================
+    _readTarifEntry(tarifObj, bulan) {
+        if (!tarifObj) return undefined;
+        const bNum = parseInt(bulan, 10);
+        const keyPrefixed = 'b' + bNum;
+        if (typeof tarifObj === 'object' && !Array.isArray(tarifObj)) {
+            if (tarifObj[keyPrefixed] !== undefined && tarifObj[keyPrefixed] !== null) return tarifObj[keyPrefixed];
+            if (tarifObj[bNum] !== undefined && tarifObj[bNum] !== null) return tarifObj[bNum];
+            if (tarifObj[String(bNum)] !== undefined && tarifObj[String(bNum)] !== null) return tarifObj[String(bNum)];
+        } else if (Array.isArray(tarifObj)) {
+            if (tarifObj[bNum] !== undefined && tarifObj[bNum] !== null) return tarifObj[bNum];
+        }
+        return undefined;
+    },
+
+    getTarifBulan(periodeId, bulan) {
+        const db = this.getData();
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const periode = (db.periode || []).find(p => p.id === pid) || this.getActivePeriode();
+        if (!periode) return DEFAULT_TARIF_KAS;
+
+        const rawVal = this._readTarifEntry(periode.tarif_per_bulan, bulan);
+        if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+            const parsed = parseFloat(rawVal);
+            if (isFinite(parsed) && parsed >= 0) return parsed;
+        }
+        if (periode.tarif_default !== undefined && periode.tarif_default !== null) {
+            const defParsed = parseFloat(periode.tarif_default);
+            if (isFinite(defParsed) && defParsed >= 0) return defParsed;
+        }
+        return DEFAULT_TARIF_KAS;
+    },
+
+    getAllTarifBulan(periodeId) {
+        const db = this.getData();
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const periode = (db.periode || []).find(p => p.id === pid) || this.getActivePeriode();
+        const fallback = (periode && periode.tarif_default !== undefined && isFinite(parseFloat(periode.tarif_default)))
+            ? Math.max(0, parseFloat(periode.tarif_default))
+            : DEFAULT_TARIF_KAS;
+        const tarifObj = periode ? periode.tarif_per_bulan : null;
+        const map = {};
+        for (let b = 1; b <= 12; b++) {
+            const rawVal = this._readTarifEntry(tarifObj, b);
+            if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+                const parsed = parseFloat(rawVal);
+                map[b] = (isFinite(parsed) && parsed >= 0) ? parsed : fallback;
+            } else {
+                map[b] = fallback;
+            }
+        }
+        return map;
+    },
+
+    setTarifBulan(periodeId, bulan, nominal) {
+        const db = this.getData();
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const periode = (db.periode || []).find(p => p.id === pid);
+        if (!periode) return false;
+
+        // Pastikan tarif_per_bulan disimpan dengan key string 'b1'..'b12' agar tidak diubah Firebase menjadi array
+        const cleanMap = {};
+        const existing = periode.tarif_per_bulan;
+        for (let i = 1; i <= 12; i++) {
+            const oldVal = this._readTarifEntry(existing, i);
+            if (oldVal !== undefined && oldVal !== null && oldVal !== '') {
+                const p = parseFloat(oldVal);
+                if (isFinite(p) && p >= 0) cleanMap['b' + i] = p;
+            }
+        }
+        const bNum = parseInt(bulan, 10);
+        const val = Math.max(0, parseFloat(nominal) || 0);
+        cleanMap['b' + bNum] = val;
+        periode.tarif_per_bulan = cleanMap;
+
+        this.saveData(db);
+        return val;
+    },
+
+    setAllTarifBulan(periodeId, nominal) {
+        const db = this.getData();
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const periode = (db.periode || []).find(p => p.id === pid);
+        if (!periode) return false;
+
+        const val = Math.max(0, parseFloat(nominal) || 0);
+        const cleanMap = {};
+        for (let i = 1; i <= 12; i++) {
+            cleanMap['b' + i] = val;
+        }
+        periode.tarif_per_bulan = cleanMap;
+        periode.tarif_default = val;
+
+        this.saveData(db);
+        return val;
+    },
+
     getMatriksByPeriode(periodeId) {
         const db = this.getData();
         const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
@@ -896,17 +1028,33 @@ const Storage = {
 
         // Ambil daftar santri khusus periode ini (santriList mandiri)
         const santriList = this.getSantriByPeriode(pid);
-        const records = (db.matriks_kas_bulanan || []).filter(m => m.periode_id === pid);
+        const records = db.matriks_kas_bulanan || [];
+
+        // Indeksasi O(M) agar tidak terjadi O(N*M) nested filter
+        const statusBySantri = Object.create(null);
+        for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            if (r.periode_id === pid) {
+                if (!statusBySantri[r.santri_id]) {
+                    statusBySantri[r.santri_id] = Object.create(null);
+                }
+                statusBySantri[r.santri_id][r.bulan] = r.status;
+            }
+        }
 
         // Format data: daftar santri dengan map status bulan { 1: '...', ..., 12: '...' }
         const result = santriList.map(s => {
-            const statusMap = {};
-            for (let b = 1; b <= 12; b++) {
-                statusMap[b] = 'kosong';
+            const saved = statusBySantri[s.id];
+            const statusMap = {
+                1: 'kosong', 2: 'kosong', 3: 'kosong', 4: 'kosong',
+                5: 'kosong', 6: 'kosong', 7: 'kosong', 8: 'kosong',
+                9: 'kosong', 10: 'kosong', 11: 'kosong', 12: 'kosong'
+            };
+            if (saved) {
+                for (let b = 1; b <= 12; b++) {
+                    if (saved[b]) statusMap[b] = saved[b];
+                }
             }
-            records.filter(r => r.santri_id === s.id).forEach(r => {
-                statusMap[r.bulan] = r.status;
-            });
             return {
                 id: s.id,
                 nama_santri: s.nama_santri,

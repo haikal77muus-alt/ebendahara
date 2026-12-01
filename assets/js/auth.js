@@ -11,6 +11,8 @@
 const EDIT_MODE_KEY = 'ebendahara_edit_mode_active';
 
 const Auth = {
+    _lastAppliedEditMode: null,
+
     /**
      * Memeriksa apakah saat ini sedang dalam Mode Edit
      * Default adalah TRUE (Mode Edit aktif langsung agar pengurus bisa langsung menambah/mengedit data kas)
@@ -136,19 +138,25 @@ const Auth = {
         const badgeText = document.getElementById('edit-mode-text');
         const btnChangePin = document.getElementById('btn-change-pin');
 
-        if (btnToggle && badgeIcon && badgeText) {
+        const editModeChanged = (this._lastAppliedEditMode !== editMode);
+        this._lastAppliedEditMode = editMode;
+
+        if (btnToggle && badgeText && editModeChanged) {
+            const iconName = editMode ? 'lock-open' : 'lock';
+            const iconColor = editMode ? 'text-emerald-600' : 'text-amber-600';
             if (editMode) {
                 btnToggle.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 flex items-center gap-1.5 transition shadow-sm cursor-pointer';
-                badgeIcon.setAttribute('data-lucide', 'lock-open');
                 badgeText.innerHTML = '<span class="hidden sm:inline">Mode </span>Edit<span class="hidden sm:inline"> (Terbuka)</span>';
                 btnToggle.title = 'Mode Edit Aktif. Klik untuk Mengunci Tampilan (Mode Pantau)';
                 if (btnChangePin) btnChangePin.style.display = 'inline-flex';
             } else {
                 btnToggle.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 flex items-center gap-1.5 transition shadow-sm cursor-pointer';
-                badgeIcon.setAttribute('data-lucide', 'lock');
                 badgeText.innerHTML = '<span class="hidden sm:inline">Mode </span>Terkunci';
                 btnToggle.title = 'Kunci Tampilan Aktif. Klik untuk Membuka Mode Edit dengan PIN (Bawaan: 1234)';
                 if (btnChangePin) btnChangePin.style.display = 'none';
+            }
+            if (badgeIcon) {
+                badgeIcon.outerHTML = `<i id="edit-mode-icon" data-lucide="${iconName}" class="w-4 h-4 ${iconColor}"></i>`;
             }
         }
 
@@ -173,12 +181,23 @@ const Auth = {
         const addPjBox = document.getElementById('box-tambah-pinjaman');
         if (addPjBox) addPjBox.style.display = displayStyle;
 
+        // 5b. Input & Tombol Tarif Per Bulan (Mode Pantau tetap bisa ganti bulan, tapi tidak mengubah tarif tersimpan)
+        const calcTarifInput = document.getElementById('calc-tarif');
+        if (calcTarifInput) {
+            calcTarifInput.readOnly = !editMode;
+            calcTarifInput.title = editMode
+                ? 'Ubah nominal tarif untuk bulan yang dipilih'
+                : 'Mode Pantau aktif: buka Mode Edit untuk mengubah tarif';
+        }
+        const btnSamakanTarif = document.getElementById('btn-samakan-tarif');
+        if (btnSamakanTarif) btnSamakanTarif.style.display = displayStyle;
+
         // 6. Header Kolom Aksi di Tabel-tabel
         document.querySelectorAll('.col-aksi').forEach(el => {
             el.style.display = displayStyle;
         });
 
-        if (window.lucide && typeof lucide.createIcons === 'function') {
+        if (editModeChanged && window.lucide && typeof lucide.createIcons === 'function') {
             lucide.createIcons();
         }
     }

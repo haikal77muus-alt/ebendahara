@@ -33,6 +33,14 @@ function formatRp(num) {
     return 'Rp ' + n.toLocaleString('id-ID');
 }
 
+function formatTarifMini(num) {
+    const n = parseFloat(num) || 0;
+    if (n <= 0) return 'Gratis';
+    if (n >= 1000000) return (n / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'jt';
+    if (n >= 1000) return (n / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'rb';
+    return String(n);
+}
+
 function formatTanggal(dateStr) {
     if (!dateStr) return '-';
     const d = new Date(dateStr);
@@ -226,6 +234,7 @@ function renderPeriodeDropdown() {
 }
 
 function onPeriodeChange() {
+    if (typeof flushPendingTarifSave === 'function') flushPendingTarifSave();
     const sel = document.getElementById('periode-select');
     activePeriodeId = parseInt(sel.value);
     Storage.setActivePeriode(activePeriodeId);
@@ -375,7 +384,7 @@ function renderProgressBar() {
         if (s.status && s.status[currentMonth] === 'sudah') sudah++;
     });
     const sisaBelum = Math.max(0, total - sudah);
-    const tarifKas = 10000;
+    const tarifKas = Storage.getTarifBulan(activePeriodeId, currentMonth);
     const targetKurang = sisaBelum * tarifKas;
     const pct = Math.round((sudah / total) * 100);
 
@@ -434,17 +443,51 @@ function renderDashTransaksi(data) {
 // ============================================================
 // MATRIKS KAS BULANAN
 // ============================================================
+let matriksSearchQuery = '';
+let _matriksSearchTimer = null;
+let _calcTarifSaveTimer = null;
+let _pendingTarifSave = null;
+let _lastCalcPeriodeId = null;
+
+function getFilteredMatriksList() {
+    let list = matriksData || [];
+    if (matriksSearchQuery) {
+        list = list.filter(s =>
+            (s.nama_santri && s.nama_santri.toLowerCase().includes(matriksSearchQuery)) ||
+            (s.kamar_kelas && s.kamar_kelas.toLowerCase().includes(matriksSearchQuery))
+        );
+    }
+    return list;
+}
+
+function getEffectiveTarifMap() {
+    const map = Storage.getAllTarifBulan(activePeriodeId);
+    if (_pendingTarifSave && _pendingTarifSave.periodeId === activePeriodeId) {
+        map[_pendingTarifSave.bulan] = _pendingTarifSave.nominal;
+    }
+    return map;
+}
+
+function formatTunggakanCellInner(isBoyong, bulanBelum, tunggakan) {
+    if (isBoyong) {
+        return `<span class="text-slate-400 italic font-normal">Rp 0 <span class="block text-[10px]">(Boyong)</span></span>`;
+    }
+    if (bulanBelum === 0) {
+        return `<span class="text-emerald-600 font-semibold">Rp 0 <span class="block text-[10px]">✓ Lunas</span></span>`;
+    }
+    return `<span class="text-rose-600 font-bold">${formatRp(tunggakan)} <span class="block text-[10px] font-normal text-rose-500">${bulanBelum} bln belum</span></span>`;
+}
+
 function loadMatriks() {
     if (!activePeriodeId) return;
     const mkResult = Storage.getMatriksByPeriode(activePeriodeId);
     matriksData = mkResult.data;
     matriksTipeBulan = mkResult.tipe_bulan;
-    renderMatriksTable();
     populateCalcBulan();
+    syncCalcTarifInput();
+    renderMatriksTable();
     hitungCekFisik();
 }
-
-let matriksSearchQuery = '';
 
 function filterMatriksSantri() {
     const input = document.getElementById('matriks-search-input');
@@ -453,13 +496,24 @@ function filterMatriksSantri() {
     if (clearBtn) {
         clearBtn.style.display = matriksSearchQuery ? 'inline-flex' : 'none';
     }
-    renderMatriksTable();
+    if (_matriksSearchTimer) clearTimeout(_matriksSearchTimer);
+    _matriksSearchTimer = setTimeout(() => {
+        _matriksSearchTimer = null;
+        renderMatriksTable();
+    }, 90);
 }
 
 function clearMatriksSearch() {
+    if (_matriksSearchTimer) {
+        clearTimeout(_matriksSearchTimer);
+        _matriksSearchTimer = null;
+    }
     const input = document.getElementById('matriks-search-input');
     if (input) input.value = '';
-    filterMatriksSantri();
+    const clearBtn = document.getElementById('btn-clear-search-matriks');
+    if (clearBtn) clearBtn.style.display = 'none';
+    matriksSearchQuery = '';
+    renderMatriksTable();
     if (input) input.focus();
 }
 
@@ -467,29 +521,24 @@ function renderMatriksTable() {
     const bulanOrder = getBulanOrder(matriksTipeBulan);
     const thead = document.getElementById('matriks-thead');
     const tbody = document.getElementById('matriks-tbody');
-    const tarif = parseFloat(document.getElementById('calc-tarif')?.value) || 10000;
+    const isReadOnly = Auth.isReadOnly();
+    const tarifMap = getEffectiveTarifMap();
 
     // Header Kolom
     let headerHTML = '<tr><th class="col-no">No</th><th class="col-nama">Nama Santri</th>';
     bulanOrder.forEach(b => {
-        headerHTML += `<th>${getBulanShort(b)}</th>`;
+        headerHTML += `<th>${getBulanShort(b)}<span id="matriks-th-tarif-${b}" class="block text-[9px] font-normal text-slate-300 leading-tight">${formatTarifMini(tarifMap[b])}</span></th>`;
     });
     // Kolom Tunggakan setelah bulan terakhir, sebelum Aksi
     headerHTML += '<th class="col-tunggakan">Tunggakan</th>';
-    if (!Auth.isReadOnly()) {
+    if (!isReadOnly) {
         headerHTML += '<th class="no-print col-aksi">Aksi</th>';
     }
     headerHTML += '</tr>';
     thead.innerHTML = headerHTML;
 
     // Filter pencarian santri jika input terisi
-    let displayList = matriksData || [];
-    if (matriksSearchQuery) {
-        displayList = displayList.filter(s =>
-            (s.nama_santri && s.nama_santri.toLowerCase().includes(matriksSearchQuery)) ||
-            (s.kamar_kelas && s.kamar_kelas.toLowerCase().includes(matriksSearchQuery))
-        );
-    }
+    const displayList = getFilteredMatriksList();
 
     const countDisplay = document.getElementById('matriks-count-display');
     if (countDisplay) {
@@ -497,7 +546,7 @@ function renderMatriksTable() {
     }
 
     // Body
-    const totalCols = bulanOrder.length + (Auth.isReadOnly() ? 3 : 4);
+    const totalCols = bulanOrder.length + (isReadOnly ? 3 : 4);
     if (displayList.length === 0) {
         const msg = matriksSearchQuery 
             ? `Tidak ada santri yang cocok dengan kata kunci "${escHtml(matriksSearchQuery)}".`
@@ -509,11 +558,13 @@ function renderMatriksTable() {
     let bodyHTML = '';
     let totalTunggakanAll = 0;
     let totalBulanBelumAll = 0;
+    let activeSantriCount = 0;
 
     displayList.forEach((s, idx) => {
         const isBoyong = (s.is_active === 0);
+        if (!isBoyong) activeSantriCount++;
         const rowClass = isBoyong ? 'row-boyong' : '';
-        bodyHTML += `<tr class="${rowClass}">`;
+        bodyHTML += `<tr data-santri-id="${s.id}" class="${rowClass}">`;
         bodyHTML += `<td class="col-no">${idx + 1}</td>`;
         const hasCustomClass = s.kamar_kelas && s.kamar_kelas !== 'Kamar Asrama' && s.kamar_kelas !== '-';
         bodyHTML += `<td class="col-nama">
@@ -525,44 +576,38 @@ function renderMatriksTable() {
                 <span class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded text-[10px] ${isBoyong ? 'text-slate-400 bg-slate-100' : 'text-blue-700 bg-blue-50 border border-blue-200'} font-medium">
                     ${escHtml(s.kamar_kelas)}
                 </span>
-            ` : (Auth.isReadOnly() ? '' : `
+            ` : (isReadOnly ? '' : `
                 <button type="button" class="text-[10px] text-slate-400 hover:text-blue-600 italic block mt-0.5 transition" title="Klik untuk atur kelas santri ini" onclick="openEditSantriModal(${s.id})">
                     + atur kelas
                 </button>
             `)}
         </td>`;
 
-        // Hitung tunggakan personal per-santri (semua yang BUKAN 'sudah' dihitung tunggakan)
+        // Hitung tunggakan personal per-santri sesuai tarif masing-masing bulan
         let bulanBelum = 0;
+        let tunggakan = 0;
         bulanOrder.forEach(b => {
             const st = (s.status && s.status[b]) ? s.status[b] : 'kosong';
             const label = st === 'sudah' ? 'Sudah' : (st === 'belum' ? 'Blom' : '-');
-            const clickAttr = Auth.isReadOnly()
+            const clickAttr = isReadOnly
                 ? `onclick="showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN (1234) di header untuk mengubah status kas.', 'warning')"`
-                : `onclick="toggleStatus(${s.id}, ${b}, '${st}')"`;
-            bodyHTML += `<td class="status-cell status-${st}" ${clickAttr} title="Klik untuk mengubah status">${label}</td>`;
+                : `onclick="toggleStatus(${s.id}, ${b}, this)"`;
+            bodyHTML += `<td class="status-cell status-${st}" data-santri-id="${s.id}" data-bulan="${b}" data-status="${st}" ${clickAttr} title="Klik untuk mengubah status">${label}</td>`;
 
-            // Hitung tunggakan: semua bulan yang BUKAN 'sudah' = tunggakan (baik '-' maupun 'Blom')
             if (!isBoyong && st !== 'sudah') {
                 bulanBelum++;
+                tunggakan += (tarifMap[b] !== undefined ? tarifMap[b] : 10000);
             }
         });
 
         // Kolom Tunggakan personal
-        if (isBoyong) {
-            bodyHTML += `<td class="col-tunggakan text-center text-xs text-slate-400 italic">Rp 0 <span class="block text-[10px]">(Boyong)</span></td>`;
-        } else {
-            const tunggakan = bulanBelum * tarif;
+        if (!isBoyong) {
             totalTunggakanAll += tunggakan;
             totalBulanBelumAll += bulanBelum;
-            if (bulanBelum === 0) {
-                bodyHTML += `<td class="col-tunggakan text-center text-xs text-emerald-600 font-semibold">Rp 0 <span class="block text-[10px]">✓ Lunas</span></td>`;
-            } else {
-                bodyHTML += `<td class="col-tunggakan text-center text-xs text-rose-600 font-bold">${formatRp(tunggakan)} <span class="block text-[10px] font-normal text-rose-500">${bulanBelum} bln belum</span></td>`;
-            }
         }
+        bodyHTML += `<td class="col-tunggakan text-center text-xs">${formatTunggakanCellInner(isBoyong, bulanBelum, tunggakan)}</td>`;
 
-        if (!Auth.isReadOnly()) {
+        if (!isReadOnly) {
             bodyHTML += `<td class="no-print col-aksi">
                 <div class="flex items-center justify-center gap-1">
                     <button class="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition" title="Edit Data & Kelas Santri" onclick="openEditSantriModal(${s.id})">
@@ -581,40 +626,128 @@ function renderMatriksTable() {
     });
 
     // Footer subtotal tunggakan keseluruhan santri aktif
-    const activeSantriCount = displayList.filter(s => s.is_active === 1).length;
     bodyHTML += `<tr class="bg-slate-50 border-t-2 border-slate-300 font-semibold">
-        <td colspan="${bulanOrder.length + 2}" class="text-right text-xs text-slate-600 py-2.5 px-3">
+        <td id="matriks-total-tunggakan-label" colspan="${bulanOrder.length + 2}" class="text-right text-xs text-slate-600 py-2.5 px-3">
             Total Tunggakan ${activeSantriCount} Santri Aktif (${totalBulanBelumAll} bulan belum):
         </td>
-        <td class="text-center text-sm font-bold ${totalTunggakanAll > 0 ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'} py-2.5 rounded">
+        <td id="matriks-total-tunggakan-val" class="text-center text-sm font-bold ${totalTunggakanAll > 0 ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'} py-2.5 rounded">
             ${totalTunggakanAll > 0 ? formatRp(totalTunggakanAll) : 'Rp 0 ✓'}
         </td>
-        ${!Auth.isReadOnly() ? '<td class="no-print col-aksi"></td>' : ''}
+        ${!isReadOnly ? '<td class="no-print col-aksi"></td>' : ''}
     </tr>`;
 
     tbody.innerHTML = bodyHTML;
     renderIcons();
 }
 
-function toggleStatus(santriId, bulan, currentStatus) {
+function updateRowTunggakanUI(trEl, santri, bulanOrder, tarifMap) {
+    if (!trEl || !santri) return;
+    const tdTunggakan = trEl.querySelector('.col-tunggakan');
+    if (!tdTunggakan) return;
+    const isBoyong = (santri.is_active === 0);
+    let bulanBelum = 0;
+    let tunggakan = 0;
+    if (!isBoyong) {
+        for (let i = 0; i < bulanOrder.length; i++) {
+            const b = bulanOrder[i];
+            const st = (santri.status && santri.status[b]) ? santri.status[b] : 'kosong';
+            if (st !== 'sudah') {
+                bulanBelum++;
+                tunggakan += (tarifMap[b] !== undefined ? tarifMap[b] : 10000);
+            }
+        }
+    }
+    tdTunggakan.innerHTML = formatTunggakanCellInner(isBoyong, bulanBelum, tunggakan);
+}
+
+function updateMatriksFooterTunggakanUI(bulanOrder, tarifMap) {
+    const elLabel = document.getElementById('matriks-total-tunggakan-label');
+    const elVal = document.getElementById('matriks-total-tunggakan-val');
+    if (!elLabel || !elVal) return;
+
+    const displayList = getFilteredMatriksList();
+    let totalTunggakanAll = 0;
+    let totalBulanBelumAll = 0;
+    let activeSantriCount = 0;
+
+    for (let i = 0; i < displayList.length; i++) {
+        const s = displayList[i];
+        if (s.is_active === 0) continue;
+        activeSantriCount++;
+        for (let j = 0; j < bulanOrder.length; j++) {
+            const b = bulanOrder[j];
+            const st = (s.status && s.status[b]) ? s.status[b] : 'kosong';
+            if (st !== 'sudah') {
+                totalBulanBelumAll++;
+                totalTunggakanAll += (tarifMap[b] !== undefined ? tarifMap[b] : 10000);
+            }
+        }
+    }
+
+    elLabel.textContent = `Total Tunggakan ${activeSantriCount} Santri Aktif (${totalBulanBelumAll} bulan belum):`;
+    elVal.className = `text-center text-sm font-bold ${totalTunggakanAll > 0 ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'} py-2.5 rounded`;
+    elVal.textContent = totalTunggakanAll > 0 ? formatRp(totalTunggakanAll) : 'Rp 0 ✓';
+}
+
+function recalculateAllMatriksTunggakanUI() {
+    const tbody = document.getElementById('matriks-tbody');
+    if (!tbody) return;
+    const bulanOrder = getBulanOrder(matriksTipeBulan);
+    const tarifMap = getEffectiveTarifMap();
+    const displayList = getFilteredMatriksList();
+    const santriById = Object.create(null);
+    for (let i = 0; i < displayList.length; i++) {
+        santriById[displayList[i].id] = displayList[i];
+    }
+
+    const rows = tbody.querySelectorAll('tr[data-santri-id]');
+    rows.forEach(trEl => {
+        const sid = parseInt(trEl.getAttribute('data-santri-id'), 10);
+        const santri = santriById[sid];
+        if (santri) {
+            updateRowTunggakanUI(trEl, santri, bulanOrder, tarifMap);
+        }
+    });
+    updateMatriksFooterTunggakanUI(bulanOrder, tarifMap);
+}
+
+function toggleStatus(santriId, bulan, cellOrStatus) {
     if (Auth.isReadOnly()) {
         showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN (1234) di header untuk mengubah status kas.', 'warning');
         return;
     }
 
+    const isCellEl = (cellOrStatus && typeof cellOrStatus === 'object' && cellOrStatus.nodeType === 1);
+    const santri = matriksData.find(s => s.id === santriId);
+    const currentStatus = isCellEl
+        ? (cellOrStatus.dataset.status || 'kosong')
+        : (typeof cellOrStatus === 'string' ? cellOrStatus : ((santri && santri.status && santri.status[bulan]) || 'kosong'));
+
     // Siklus status: sudah -> belum -> kosong (-) -> sudah
     const cycle = { 'sudah': 'belum', 'belum': 'kosong', 'kosong': 'sudah' };
     const newStatus = cycle[currentStatus] || 'sudah';
 
-    Storage.updateMatriksStatus(activePeriodeId, santriId, bulan, newStatus);
-
-    // Update state lokal
-    const santri = matriksData.find(s => s.id === santriId);
+    // Update state lokal & memori storage secara instan
     if (santri) {
         if (!santri.status) santri.status = {};
         santri.status[bulan] = newStatus;
     }
-    renderMatriksTable();
+    Storage.updateMatriksStatus(activePeriodeId, santriId, bulan, newStatus);
+
+    // Update DOM seketika tanpa membangun ulang seluruh tabel & ikon (0ms lag)
+    if (isCellEl) {
+        cellOrStatus.dataset.status = newStatus;
+        cellOrStatus.className = `status-cell status-${newStatus}`;
+        cellOrStatus.textContent = newStatus === 'sudah' ? 'Sudah' : (newStatus === 'belum' ? 'Blom' : '-');
+
+        const bulanOrder = getBulanOrder(matriksTipeBulan);
+        const tarifMap = getEffectiveTarifMap();
+        updateRowTunggakanUI(cellOrStatus.closest('tr'), santri, bulanOrder, tarifMap);
+        updateMatriksFooterTunggakanUI(bulanOrder, tarifMap);
+    } else {
+        renderMatriksTable();
+    }
+
     hitungCekFisik();
     renderProgressBar();
 }
@@ -927,42 +1060,172 @@ function konfirmasiHapusSantri(id, nama) {
 }
 
 // ============================================================
-// KALKULATOR CEK FISIK / COUNTDOWN TARGET KAS
+// KALKULATOR CEK FISIK / TARIF PER BULAN / COUNTDOWN TARGET KAS
 // ============================================================
 function populateCalcBulan() {
     const sel = document.getElementById('calc-bulan');
     if (!sel) return;
     const bulanOrder = getBulanOrder(matriksTipeBulan);
+    const tarifMap = getEffectiveTarifMap();
+
+    const prevSelected = parseInt(sel.value, 10);
+    const samePeriode = (_lastCalcPeriodeId === activePeriodeId);
+    _lastCalcPeriodeId = activePeriodeId;
+
     sel.innerHTML = '';
     bulanOrder.forEach(b => {
         const opt = document.createElement('option');
         opt.value = b;
-        opt.textContent = getBulanNama(b);
+        opt.textContent = `${getBulanNama(b)} — ${formatRp(tarifMap[b])}`;
         sel.appendChild(opt);
     });
-    // Default ke bulan berjalan
+
     const curMonth = new Date().getMonth() + 1;
-    if (bulanOrder.includes(curMonth)) {
+    if (samePeriode && bulanOrder.includes(prevSelected)) {
+        sel.value = prevSelected;
+    } else if (bulanOrder.includes(curMonth)) {
         sel.value = curMonth;
+    } else if (bulanOrder.length > 0) {
+        sel.value = bulanOrder[0];
     }
 }
 
-function hitungCekFisik() {
+function syncCalcTarifInput() {
+    const sel = document.getElementById('calc-bulan');
+    const input = document.getElementById('calc-tarif');
+    const label = document.getElementById('calc-tarif-bulan-label');
+    if (!sel || !input) return;
+
+    const bulan = parseInt(sel.value, 10) || 1;
+    const tarif = (_pendingTarifSave && _pendingTarifSave.periodeId === activePeriodeId && _pendingTarifSave.bulan === bulan)
+        ? _pendingTarifSave.nominal
+        : Storage.getTarifBulan(activePeriodeId, bulan);
+
+    input.value = tarif;
+    if (label) {
+        label.textContent = getBulanShort(bulan);
+    }
+}
+
+function updateCalcBulanOptionLabel(bulan, nominal) {
+    const sel = document.getElementById('calc-bulan');
+    if (sel) {
+        const opt = sel.querySelector(`option[value="${bulan}"]`);
+        if (opt) {
+            opt.textContent = `${getBulanNama(bulan)} — ${formatRp(nominal)}`;
+        }
+    }
+    const thBadge = document.getElementById(`matriks-th-tarif-${bulan}`);
+    if (thBadge) {
+        thBadge.textContent = formatTarifMini(nominal);
+    }
+}
+
+function flushPendingTarifSave() {
+    if (_calcTarifSaveTimer) {
+        clearTimeout(_calcTarifSaveTimer);
+        _calcTarifSaveTimer = null;
+    }
+    if (_pendingTarifSave) {
+        const { periodeId, bulan, nominal } = _pendingTarifSave;
+        _pendingTarifSave = null;
+        if (!Auth.isReadOnly() && periodeId) {
+            Storage.setTarifBulan(periodeId, bulan, nominal);
+        }
+    }
+}
+
+function onCalcBulanChange() {
+    flushPendingTarifSave();
+    syncCalcTarifInput();
+    hitungCekFisik();
+}
+
+function onCalcTarifChange(commitNow = false) {
+    const sel = document.getElementById('calc-bulan');
+    const input = document.getElementById('calc-tarif');
+    if (!sel || !input) return;
+
+    const bulan = parseInt(sel.value, 10) || 1;
+    const rawStr = String(input.value || '').trim();
+    const nominal = rawStr === '' ? 0 : Math.max(0, parseFloat(rawStr) || 0);
+
+    if (Auth.isReadOnly()) {
+        // Mode Pantau: kembalikan ke nilai tersimpan jika sempat berubah
+        input.value = Storage.getTarifBulan(activePeriodeId, bulan);
+        showToast('Kunci Tampilan aktif! Buka Mode Edit untuk mengubah tarif bulanan.', 'warning');
+        return;
+    }
+
+    _pendingTarifSave = { periodeId: activePeriodeId, bulan, nominal };
+    updateCalcBulanOptionLabel(bulan, nominal);
+    hitungCekFisik(nominal);
+    recalculateAllMatriksTunggakanUI();
+
+    const curMonth = new Date().getMonth() + 1;
+    if (bulan === curMonth) {
+        renderProgressBar();
+    }
+
+    if (commitNow) {
+        if (rawStr === '') input.value = 0;
+        flushPendingTarifSave();
+    } else {
+        if (_calcTarifSaveTimer) clearTimeout(_calcTarifSaveTimer);
+        _calcTarifSaveTimer = setTimeout(() => {
+            flushPendingTarifSave();
+        }, 300);
+    }
+}
+
+function terapkanTarifSemuaBulan() {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN (1234) di header untuk mengubah tarif.', 'warning');
+        return;
+    }
+    const input = document.getElementById('calc-tarif');
+    const nominal = input ? Math.max(0, parseFloat(input.value) || 0) : DEFAULT_TARIF_KAS;
+    if (_calcTarifSaveTimer) {
+        clearTimeout(_calcTarifSaveTimer);
+        _calcTarifSaveTimer = null;
+    }
+    _pendingTarifSave = null;
+
+    Storage.setAllTarifBulan(activePeriodeId, nominal);
+    for (let b = 1; b <= 12; b++) {
+        updateCalcBulanOptionLabel(b, nominal);
+    }
+    recalculateAllMatriksTunggakanUI();
+    hitungCekFisik(nominal);
+    renderProgressBar();
+    showToast(`Tarif ${formatRp(nominal)} berhasil diterapkan ke seluruh 12 bulan!`, 'success');
+}
+
+function hitungCekFisik(overrideTarif) {
     const selBulan = document.getElementById('calc-bulan');
     const inputTarif = document.getElementById('calc-tarif');
     if (!selBulan || !inputTarif) return;
 
-    const bulan = parseInt(selBulan.value) || 1;
-    const tarif = parseFloat(inputTarif.value) || 10000;
+    const bulan = parseInt(selBulan.value, 10) || 1;
+    let tarif;
+    if (typeof overrideTarif === 'number' && isFinite(overrideTarif)) {
+        tarif = Math.max(0, overrideTarif);
+    } else {
+        const rawStr = String(inputTarif.value || '').trim();
+        tarif = rawStr === ''
+            ? Storage.getTarifBulan(activePeriodeId, bulan)
+            : Math.max(0, parseFloat(rawStr) || 0);
+    }
 
     // Santri aktif periode ini (santri boyong tidak masuk target & tunggakan)
     const activeSantri = (matriksData || []).filter(s => s.is_active === 1);
     const totalSantriAktif = activeSantri.length;
 
     let jmlSudah = 0;
-    activeSantri.forEach(s => {
+    for (let i = 0; i < totalSantriAktif; i++) {
+        const s = activeSantri[i];
         if (s.status && s.status[bulan] === 'sudah') jmlSudah++;
-    });
+    }
 
     // Sistem countdown (pengurangan dari total):
     // Sisa Santri Belum Bayar = Total Santri Aktif Periode Ini - Jumlah Santri Aktif Berstatus Sudah
@@ -1643,7 +1906,19 @@ window.resetCloudToDefault = resetCloudToDefault;
 
 async function syncLocalToCloudNow() {
     if (typeof CloudSync !== 'undefined') {
+        if (typeof flushPendingTarifSave === 'function') flushPendingTarifSave();
         showToast('Memeriksa & menyinkronkan data cloud...', 'info');
+        if (CloudSync.hasPendingPush || CloudSync._pushTimer) {
+            if (CloudSync._pushTimer) {
+                clearTimeout(CloudSync._pushTimer);
+                CloudSync._pushTimer = null;
+            }
+            const pushed = await CloudSync.pushToCloud(Storage.getData(), true);
+            if (pushed) {
+                showToast('Perubahan lokal berhasil disinkronkan ke Cloud Firebase!', 'success');
+                return;
+            }
+        }
         const pulled = await CloudSync.pullFromCloud(true);
         if (pulled) {
             showToast('Data terbaru dari Cloud Firebase berhasil dimuat!', 'success');
@@ -1659,6 +1934,9 @@ async function syncLocalToCloudNow() {
 // AUTO REALTIME SYNC LISTENER
 // ============================================================
 Storage.subscribe(() => {
+    // Abaikan jika halaman belum menyelesaikan inisialisasi periode pertama
+    if (!activePeriodeId) return;
+
     // 1. Terapkan hak akses & status gembok yang tersinkron dari cloud
     if (typeof Auth !== 'undefined' && Auth.applyUIPermissions) {
         Auth.applyUIPermissions();
@@ -1701,7 +1979,11 @@ Storage.subscribe(() => {
 // Alias method global
 window.quickAddSantri = function(nama, kamar) {
     if (nama && typeof Storage !== 'undefined') {
-        return Storage.addSantri({ nama_santri: nama, kamar_kelas: kamar || '' }, activePeriodeId);
+        const res = Storage.addSantri({ nama_santri: nama, kamar_kelas: kamar || '' }, activePeriodeId);
+        loadMatriks();
+        loadDashboard();
+        updateBoyongCountBadge();
+        return res;
     }
     return tambahSantri();
 };
@@ -1711,10 +1993,19 @@ window.submitPeriodeBaru = simpanPeriodeBaru;
 // INISIALISASI HALAMAN
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
-    // 0. Pengaman beforeunload untuk auto-save permanen
+    // 0. Pengaman beforeunload & visibilitychange untuk flush perubahan tertunda ke Cloud
     window.addEventListener('beforeunload', () => {
+        if (typeof flushPendingTarifSave === 'function') flushPendingTarifSave();
         if (typeof Storage !== 'undefined' && Storage.autoSaveSync) {
             Storage.autoSaveSync();
+        }
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            if (typeof flushPendingTarifSave === 'function') flushPendingTarifSave();
+            if (typeof Storage !== 'undefined' && Storage.autoSaveSync) {
+                Storage.autoSaveSync();
+            }
         }
     });
 
