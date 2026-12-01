@@ -18,12 +18,12 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=4.4_fast_tarif_per_bulan">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.5_tarif_clean">
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=4.4_fast_tarif_per_bulan"></script>
-    <script src="assets/js/storage.js?v=4.4_fast_tarif_per_bulan"></script>
-    <script src="assets/js/auth.js?v=4.4_fast_tarif_per_bulan"></script>
+    <script src="assets/js/cloud-sync.js?v=4.5_tarif_clean"></script>
+    <script src="assets/js/storage.js?v=4.5_tarif_clean"></script>
+    <script src="assets/js/auth.js?v=4.5_tarif_clean"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -284,31 +284,20 @@
                         <i data-lucide="calculator" class="w-4 h-4 text-blue-600"></i>
                         Kalkulator Cek Fisik Uang Tunai
                     </h3>
-                    <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
-                        <div class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:items-end gap-2.5 w-full sm:w-auto">
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 block mb-1">Pilih Bulan</label>
-                                <select id="calc-bulan" class="quick-input text-sm w-full sm:w-auto" onchange="onCalcBulanChange()">
-                                    <!-- Diisi JS -->
-                                </select>
-                            </div>
-                            <div>
-                                <label class="text-xs font-medium text-slate-500 block mb-1">
-                                    Tarif <span id="calc-tarif-bulan-label" class="text-blue-600 font-semibold">Bulan</span> (Rp)
-                                </label>
-                                <div class="flex items-center gap-1.5">
-                                    <input type="number" id="calc-tarif" inputmode="numeric" min="0"
-                                        class="quick-input text-sm w-full sm:w-28" value="10000"
-                                        onchange="onCalcTarifChange(true)" oninput="onCalcTarifChange(false)">
-                                    <button type="button" id="btn-samakan-tarif" onclick="terapkanTarifSemuaBulan()"
-                                        class="px-2.5 py-2 text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition shrink-0 whitespace-nowrap"
-                                        title="Terapkan nominal tarif ini untuk seluruh 12 bulan pada periode aktif">
-                                        Semua Bln
-                                    </button>
-                                </div>
-                            </div>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 block mb-1">Pilih Bulan</label>
+                            <select id="calc-bulan" class="quick-input text-sm" onchange="onCalcBulanChange()">
+                                <!-- Diisi JS -->
+                            </select>
                         </div>
-                        <div class="flex-1 min-w-0 sm:min-w-[240px]">
+                        <div>
+                            <label class="text-xs font-medium text-slate-500 block mb-1">Tarif Kas (Rp)</label>
+                            <input type="number" id="calc-tarif" inputmode="numeric" min="0"
+                                class="quick-input text-sm w-32" value="10000"
+                                onchange="onCalcTarifChange(true)" oninput="onCalcTarifChange(false)">
+                        </div>
+                        <div class="flex-1 min-w-0 sm:min-w-[260px]">
                             <div id="calc-result"
                                 class="bg-white rounded-xl p-3.5 border border-blue-200 shadow-sm space-y-2">
                                 <div class="flex items-center justify-between text-xs text-slate-500">
@@ -1251,7 +1240,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=4.4_fast_tarif_per_bulan"></script>
+        <script src="assets/js/app.js?v=4.5_tarif_clean"></script>
 </body>
 
 </html>

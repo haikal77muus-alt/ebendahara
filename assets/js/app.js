@@ -1066,7 +1066,6 @@ function populateCalcBulan() {
     const sel = document.getElementById('calc-bulan');
     if (!sel) return;
     const bulanOrder = getBulanOrder(matriksTipeBulan);
-    const tarifMap = getEffectiveTarifMap();
 
     const prevSelected = parseInt(sel.value, 10);
     const samePeriode = (_lastCalcPeriodeId === activePeriodeId);
@@ -1076,7 +1075,7 @@ function populateCalcBulan() {
     bulanOrder.forEach(b => {
         const opt = document.createElement('option');
         opt.value = b;
-        opt.textContent = `${getBulanNama(b)} — ${formatRp(tarifMap[b])}`;
+        opt.textContent = getBulanNama(b);
         sel.appendChild(opt);
     });
 
@@ -1093,7 +1092,6 @@ function populateCalcBulan() {
 function syncCalcTarifInput() {
     const sel = document.getElementById('calc-bulan');
     const input = document.getElementById('calc-tarif');
-    const label = document.getElementById('calc-tarif-bulan-label');
     if (!sel || !input) return;
 
     const bulan = parseInt(sel.value, 10) || 1;
@@ -1102,19 +1100,9 @@ function syncCalcTarifInput() {
         : Storage.getTarifBulan(activePeriodeId, bulan);
 
     input.value = tarif;
-    if (label) {
-        label.textContent = getBulanShort(bulan);
-    }
 }
 
 function updateCalcBulanOptionLabel(bulan, nominal) {
-    const sel = document.getElementById('calc-bulan');
-    if (sel) {
-        const opt = sel.querySelector(`option[value="${bulan}"]`);
-        if (opt) {
-            opt.textContent = `${getBulanNama(bulan)} — ${formatRp(nominal)}`;
-        }
-    }
     const thBadge = document.getElementById(`matriks-th-tarif-${bulan}`);
     if (thBadge) {
         thBadge.textContent = formatTarifMini(nominal);

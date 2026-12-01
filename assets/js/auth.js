@@ -181,16 +181,14 @@ const Auth = {
         const addPjBox = document.getElementById('box-tambah-pinjaman');
         if (addPjBox) addPjBox.style.display = displayStyle;
 
-        // 5b. Input & Tombol Tarif Per Bulan (Mode Pantau tetap bisa ganti bulan, tapi tidak mengubah tarif tersimpan)
+        // 5b. Input Tarif Per Bulan (Mode Pantau tetap bisa ganti bulan, tapi tidak mengubah tarif tersimpan)
         const calcTarifInput = document.getElementById('calc-tarif');
         if (calcTarifInput) {
             calcTarifInput.readOnly = !editMode;
             calcTarifInput.title = editMode
-                ? 'Ubah nominal tarif untuk bulan yang dipilih'
+                ? 'Ubah nominal tarif khusus untuk bulan yang dipilih'
                 : 'Mode Pantau aktif: buka Mode Edit untuk mengubah tarif';
         }
-        const btnSamakanTarif = document.getElementById('btn-samakan-tarif');
-        if (btnSamakanTarif) btnSamakanTarif.style.display = displayStyle;
 
         // 6. Header Kolom Aksi di Tabel-tabel
         document.querySelectorAll('.col-aksi').forEach(el => {
