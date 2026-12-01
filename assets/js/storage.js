@@ -618,15 +618,23 @@ const Storage = {
 
         // Salin seluruh daftar santri dari periode aktif sebelumnya ke periode baru
         // dengan kenaikan kelas otomatis khusus untuk periode baru ini (periode lama tetap utuh)
-        const copiedSantriList = sourceSantri.map(s => ({
-            id: s.id,
-            nama_santri: s.nama_santri,
-            kamar_kelas: (s.is_active === 1) ? promoteKamarKelas(s.kamar_kelas || '') : (s.kamar_kelas || ''),
-            is_active: s.is_active,
-            urutan: s.urutan || 1,
-            tgl_boyong: s.tgl_boyong || null,
-            alasan_boyong: s.alasan_boyong || null
-        }));
+        // Santri kelas akhir (12/XII/3 SMA) yang naik menjadi (Lulus) otomatis masuk Arsip Boyong/Lulus
+        const today = new Date().toISOString().split('T')[0];
+        const copiedSantriList = sourceSantri.map(s => {
+            const oldKelas = s.kamar_kelas || '';
+            const wasActive = (s.is_active === 1);
+            const newKelas = wasActive ? promoteKamarKelas(oldKelas) : oldKelas;
+            const baruLulus = wasActive && !/\blulus\b/i.test(oldKelas) && /\blulus\b/i.test(newKelas);
+            return {
+                id: s.id,
+                nama_santri: s.nama_santri,
+                kamar_kelas: newKelas,
+                is_active: baruLulus ? 0 : s.is_active,
+                urutan: s.urutan || 1,
+                tgl_boyong: baruLulus ? today : (s.tgl_boyong || null),
+                alasan_boyong: baruLulus ? 'Lulus (Kelas Akhir)' : (s.alasan_boyong || null)
+            };
+        });
 
         // Nonaktifkan yang lain
         db.periode.forEach(p => p.is_active = 0);
@@ -822,6 +830,41 @@ const Storage = {
 
         this.saveData(db);
         return updated;
+    },
+
+    /**
+     * Atur kelas secara massal untuk banyak santri sekaligus (1x save & sync)
+     */
+    bulkUpdateKelas(santriIds, kamarKelas, targetPeriodeId) {
+        const db = this.getData();
+        const tid = parseInt(targetPeriodeId || (this.getActivePeriode() || {}).id);
+        const idSet = new Set((santriIds || []).map(x => parseInt(x, 10)));
+        const cleanKelas = (kamarKelas || '').trim() || 'Kamar Asrama';
+        let count = 0;
+
+        db.periode.forEach(p => {
+            if (p.id >= tid && Array.isArray(p.santri_list)) {
+                p.santri_list.forEach(s => {
+                    if (idSet.has(s.id)) {
+                        s.kamar_kelas = cleanKelas;
+                        if (p.id === tid) count++;
+                    }
+                });
+            }
+        });
+
+        if (Array.isArray(db.master_santri)) {
+            db.master_santri.forEach(ms => {
+                if (idSet.has(ms.id)) {
+                    ms.kamar_kelas = cleanKelas;
+                }
+            });
+        }
+
+        if (count > 0) {
+            this.saveData(db);
+        }
+        return count;
     },
 
     /**
@@ -1272,6 +1315,44 @@ const Storage = {
 
         this.saveData(db);
         return { item, lunas: isLunas };
+    },
+
+    updatePinjaman({ id, tanggal, nama_peminjam, keperluan, total_ambil, tanda_bukti }) {
+        const db = this.getData();
+        const targetId = parseInt(id);
+        const item = (db.pinjaman || []).find(p => p.id === targetId);
+        if (!item) throw new Error('Data pinjaman tidak ditemukan!');
+
+        const nominal = Math.max(0, parseFloat(total_ambil) || 0);
+        const tgl = tanggal || item.tanggal || new Date().toISOString().split('T')[0];
+
+        item.tanggal = tgl;
+        item.nama_peminjam = (nama_peminjam || '').trim();
+        item.keperluan = (keperluan || '').trim();
+        item.total_ambil = nominal;
+        item.tanda_bukti = (tanda_bukti || '').trim() || '-';
+        if ((parseFloat(item.total_kembali) || 0) > nominal) {
+            item.total_kembali = nominal;
+        }
+
+        // Sinkronkan juga baris Buku Kas yang otomatis terhubung (ref_tipe === 'pinjam')
+        if (Array.isArray(db.buku_kas)) {
+            const bkPinjam = db.buku_kas.find(b => b.ref_pinjaman_id === targetId && b.ref_tipe === 'pinjam');
+            if (bkPinjam) {
+                bkPinjam.tanggal = tgl;
+                bkPinjam.nama_barang = `Pinjaman: ${item.nama_peminjam || 'Santri/Pengurus'}`;
+                bkPinjam.keterangan = item.keperluan || 'Pinjaman / Kasbon';
+                bkPinjam.kredit = nominal;
+                bkPinjam.bukti = item.tanda_bukti;
+            }
+            const bkKembaliAll = db.buku_kas.filter(b => b.ref_pinjaman_id === targetId && b.ref_tipe === 'kembali');
+            bkKembaliAll.forEach(bk => {
+                bk.nama_barang = `Pengembalian Pinjaman: ${item.nama_peminjam || 'Santri/Pengurus'}`;
+            });
+        }
+
+        this.saveData(db);
+        return item;
     },
 
     deletePinjaman(id) {

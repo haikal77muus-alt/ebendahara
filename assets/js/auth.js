@@ -52,14 +52,14 @@ const Auth = {
      * Membuka kunci Mode Edit dengan verifikasi PIN
      */
     unlock(pin) {
-        const cleanPin = (pin || '').trim();
-        const storedPin = Storage.getEditPin();
+        const cleanPin = String(pin || '').trim();
+        const storedPin = String(Storage.getEditPin() || '1234').trim();
 
-        if (cleanPin === storedPin || cleanPin === '1234') {
+        if (cleanPin && cleanPin === storedPin) {
             this.setEditMode(true);
             return true;
         }
-        throw new Error('PIN salah! Silakan coba lagi (PIN bawaan: 1234).');
+        throw new Error('PIN salah! Silakan periksa kembali PIN keamanan Anda.');
     },
 
     /**
@@ -78,8 +78,8 @@ const Auth = {
         const cleanNew = String(newPin || '').trim();
         const cleanKonfirm = String(konfirmPin || '').trim();
 
-        if (cleanOld !== storedPin && cleanOld !== '1234') {
-            throw new Error('PIN lama yang Anda masukkan salah! (PIN bawaan: 1234)');
+        if (cleanOld !== storedPin) {
+            throw new Error('PIN lama yang Anda masukkan salah!');
         }
         if (!cleanNew || cleanNew.length < 4) {
             throw new Error('PIN baru minimal 4 angka/karakter!');
@@ -222,7 +222,12 @@ function toggleEditModeSecurity() {
 
 function openModalUnlockPIN() {
     const input = document.getElementById('unlock-pin-input');
-    if (input) input.value = '';
+    const toggleCb = document.getElementById('toggle-show-unlock-pin');
+    if (toggleCb) toggleCb.checked = false;
+    if (input) {
+        input.value = '';
+        input.type = 'password';
+    }
     if (typeof openModal === 'function') {
         openModal('modal-unlock-pin');
     }

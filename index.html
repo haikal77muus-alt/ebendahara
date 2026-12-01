@@ -18,12 +18,12 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=4.5_tarif_clean">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.6_all_polished">
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=4.5_tarif_clean"></script>
-    <script src="assets/js/storage.js?v=4.5_tarif_clean"></script>
-    <script src="assets/js/auth.js?v=4.5_tarif_clean"></script>
+    <script src="assets/js/cloud-sync.js?v=4.6_all_polished"></script>
+    <script src="assets/js/storage.js?v=4.6_all_polished"></script>
+    <script src="assets/js/auth.js?v=4.6_all_polished"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -343,6 +343,11 @@
                             </h3>
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <button
+                                    class="text-xs text-emerald-700 font-semibold hover:text-emerald-800 flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-md transition border border-emerald-200"
+                                    onclick="openModalAturKelasMassal()" title="Atur kelas banyak santri sekaligus">
+                                    <i data-lucide="list-checks" class="w-3.5 h-3.5"></i> Atur Kelas Massal
+                                </button>
+                                <button
                                     class="text-xs text-blue-600 font-semibold hover:text-blue-800 flex items-center gap-1 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition border border-blue-200"
                                     onclick="openModalMasterSantri()">
                                     <i data-lucide="users" class="w-3.5 h-3.5"></i> Master Santri
@@ -451,6 +456,22 @@
                     <button class="btn-primary col-span-2 sm:col-span-1 lg:col-span-1 justify-center" onclick="tambahBukuKas()">
                         <i data-lucide="save" class="w-4 h-4"></i> Simpan
                     </button>
+                </div>
+            </div>
+
+            <!-- Filter Pencarian Buku Kas -->
+            <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm mb-4 flex items-center justify-between gap-3 flex-wrap">
+                <div class="relative flex-1 min-w-[220px] max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="bukukas-search-input" class="quick-input text-xs pl-9 pr-8 w-full"
+                        placeholder="Cari nama barang, keterangan, bukti, atau tanggal..." oninput="filterBukuKas()">
+                    <button type="button" id="btn-clear-search-bukukas" onclick="clearBukuKasSearch()"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 hidden" title="Hapus pencarian">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <div class="text-xs text-slate-500 font-medium">
+                    Menampilkan: <strong id="bukukas-count-display" class="text-slate-800">0</strong> transaksi
                 </div>
             </div>
 
@@ -695,6 +716,54 @@
     </div>
 
     <!-- ============================================================ -->
+    <!-- MODAL: Edit Catatan Pinjaman / Kasbon                         -->
+    <!-- ============================================================ -->
+    <div id="modal-edit-pj" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-edit-pj')">
+        <div class="modal-box max-w-md">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="edit-3" class="w-5 h-5 text-amber-600"></i>
+                    Edit Catatan Pinjaman
+                </h3>
+                <button class="text-slate-400 hover:text-slate-600" onclick="closeModal('modal-edit-pj')">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <input type="hidden" id="edit-pj-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="text-sm font-semibold text-slate-600 block mb-1">Tanggal</label>
+                    <input type="date" id="edit-pj-tanggal" class="quick-input w-full">
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-slate-600 block mb-1">Nama Peminjam</label>
+                    <input type="text" id="edit-pj-nama" class="quick-input w-full" placeholder="Nama peminjam">
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-slate-600 block mb-1">Keperluan</label>
+                    <input type="text" id="edit-pj-keperluan" class="quick-input w-full" placeholder="Untuk apa">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-sm font-semibold text-slate-600 block mb-1">Total Ambil (Rp)</label>
+                        <input type="number" id="edit-pj-jumlah" inputmode="numeric" class="quick-input w-full" min="0">
+                    </div>
+                    <div>
+                        <label class="text-sm font-semibold text-slate-600 block mb-1">Tanda Bukti</label>
+                        <input type="text" id="edit-pj-bukti" class="quick-input w-full" placeholder="Kwitansi / -">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button class="btn-secondary" onclick="closeModal('modal-edit-pj')">Batal</button>
+                    <button class="btn-primary bg-amber-600 hover:bg-amber-700" onclick="simpanEditPinjaman()">
+                        <i data-lucide="check" class="w-4 h-4"></i> Simpan Perubahan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
     <!-- MODAL: Cicil / Lunasi Pinjaman                                -->
     <!-- ============================================================ -->
     <div id="modal-cicil" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-cicil')">
@@ -862,6 +931,82 @@
     </div>
 
     <!-- ============================================================ -->
+    <!-- MODAL: Atur Kelas Massal (Banyak Santri Sekaligus)            -->
+    <!-- ============================================================ -->
+    <div id="modal-atur-kelas-massal" class="modal-overlay"
+        onclick="if(event.target===this)closeModal('modal-atur-kelas-massal')">
+        <div class="modal-box max-w-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between mb-2 shrink-0">
+                <h3 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="list-checks" class="w-5 h-5 text-emerald-600"></i>
+                    Atur Kelas Massal
+                </h3>
+                <button class="text-slate-400 hover:text-slate-600" onclick="closeModal('modal-atur-kelas-massal')">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3 shrink-0">
+                Centang beberapa santri lalu pilih kelas tujuan untuk mengubah sekaligus dalam 1 klik.
+            </p>
+
+            <!-- Target Kelas Tujuan & Quick Pick -->
+            <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3 mb-3 space-y-2 shrink-0">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <label class="text-xs font-bold text-slate-700 shrink-0">Kelas Tujuan:</label>
+                    <input type="text" id="akm-target-kelas" class="quick-input text-xs flex-1 bg-white"
+                        placeholder="Ketik atau klik cepat jenjang di bawah (misal: SD Kelas 1)">
+                </div>
+                <div class="flex flex-wrap gap-1 text-[11px]">
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 1')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 1</button>
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 2')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 2</button>
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 3')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 3</button>
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 4')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 4</button>
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 5')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 5</button>
+                    <button type="button" onclick="setQuickKelasAKM('SD Kelas 6')" class="px-2 py-1 rounded bg-white hover:bg-blue-100 border border-slate-200 font-medium">SD 6</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMP Kelas 7')" class="px-2 py-1 rounded bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-200 font-medium">SMP 7</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMP Kelas 8')" class="px-2 py-1 rounded bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-200 font-medium">SMP 8</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMP Kelas 9')" class="px-2 py-1 rounded bg-blue-100 text-blue-800 hover:bg-blue-200 border border-blue-200 font-medium">SMP 9</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMA Kelas 10')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-200 font-medium">SMA 10</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMA Kelas 11')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-200 font-medium">SMA 11</button>
+                    <button type="button" onclick="setQuickKelasAKM('SMA Kelas 12')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-200 font-medium">SMA 12</button>
+                </div>
+            </div>
+
+            <!-- Bar Filter & Pilih Semua -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 shrink-0">
+                <input type="text" id="akm-search-input" class="quick-input text-xs flex-1 min-w-[160px]"
+                    placeholder="Cari nama santri..." oninput="renderAturKelasMassalList()">
+                <label class="flex items-center gap-1.5 text-xs text-slate-700 font-medium cursor-pointer select-none bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                    <input type="checkbox" id="akm-only-unassigned" class="rounded text-blue-600" checked
+                        onchange="renderAturKelasMassalList()">
+                    <span>Hanya yg belum berkelas (<strong id="akm-unassigned-count">0</strong>)</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-blue-700 font-semibold cursor-pointer select-none bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200">
+                    <input type="checkbox" id="akm-select-all" class="rounded text-blue-600"
+                        onchange="togglePilihSemuaAKM(this.checked)">
+                    <span>Pilih Semua</span>
+                </label>
+            </div>
+
+            <!-- Daftar Santri -->
+            <div id="akm-list-container" class="border border-slate-200 rounded-xl overflow-y-auto divide-y divide-slate-100 flex-1 min-h-[180px] max-h-64 mb-3 bg-white">
+                <p class="p-4 text-center text-xs text-slate-400">Memuat daftar santri...</p>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 shrink-0">
+                <span class="text-xs text-slate-500">Terpilih: <strong id="akm-selected-count" class="text-blue-600">0</strong> santri</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" class="btn-secondary text-xs" onclick="closeModal('modal-atur-kelas-massal')">Tutup</button>
+                    <button type="button" class="btn-primary bg-emerald-600 hover:bg-emerald-700 text-xs" onclick="simpanAturKelasMassal()">
+                        <i data-lucide="check" class="w-4 h-4"></i> Terapkan Kelas
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
     <!-- MODAL: Konfirmasi Hapus                                       -->
     <!-- ============================================================ -->
     <div id="modal-confirm" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-confirm')">
@@ -898,10 +1043,15 @@
                     <div>
                         <label for="unlock-pin-input"
                             class="block text-xs font-semibold text-slate-700 mb-1.5 text-center">PIN Keamanan</label>
-                        <input type="password" id="unlock-pin-input" maxlength="10" required
-                            inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"
+                        <input type="password" id="unlock-pin-input" maxlength="20" required
+                            autocomplete="current-password"
                             class="w-full text-center text-xl tracking-widest font-mono py-2.5 px-3 rounded-lg border border-slate-300 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
                             placeholder="••••">
+                        <label class="flex items-center justify-center gap-2 text-xs text-slate-500 cursor-pointer select-none mt-2">
+                            <input type="checkbox" id="toggle-show-unlock-pin" class="rounded text-amber-600"
+                                onchange="document.getElementById('unlock-pin-input').type = this.checked ? 'text' : 'password';">
+                            <span>Tampilkan PIN</span>
+                        </label>
                     </div>
 
                     <div class="flex gap-2 pt-1">
@@ -939,18 +1089,18 @@
             <form onsubmit="submitUbahPIN(event)" class="space-y-3">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Lama</label>
-                    <input type="password" id="up-pin-lama" required maxlength="10" inputmode="numeric"
-                        class="quick-input w-full text-sm font-mono tracking-wider" placeholder="Masukkan PIN lama (default: 1234)">
+                    <input type="password" id="up-pin-lama" required maxlength="20"
+                        class="quick-input w-full text-sm font-mono tracking-wider" placeholder="Masukkan PIN lama...">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Baru (min. 4 angka/karakter)</label>
-                    <input type="password" id="up-pin-baru" required maxlength="10" inputmode="numeric"
+                    <input type="password" id="up-pin-baru" required maxlength="20"
                         class="quick-input w-full text-sm font-mono tracking-wider"
                         placeholder="Masukkan PIN baru...">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi PIN Baru</label>
-                    <input type="password" id="up-pin-konfirm" required maxlength="10" inputmode="numeric"
+                    <input type="password" id="up-pin-konfirm" required maxlength="20"
                         class="quick-input w-full text-sm font-mono tracking-wider"
                         placeholder="Ulangi PIN baru...">
                 </div>
@@ -959,7 +1109,7 @@
                     <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
                         <input type="checkbox" id="toggle-show-pin" class="rounded text-blue-600"
                             onchange="document.querySelectorAll('#modal-ubah-pin input[type=password], #modal-ubah-pin input[data-pin-toggle]').forEach(i => { i.type = this.checked ? 'text' : 'password'; i.setAttribute('data-pin-toggle', '1'); })">
-                        <span>Tampilkan angka PIN</span>
+                        <span>Tampilkan PIN</span>
                     </label>
                 </div>
 
@@ -1240,7 +1390,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=4.5_tarif_clean"></script>
+        <script src="assets/js/app.js?v=4.6_all_polished"></script>
 </body>
 
 </html>

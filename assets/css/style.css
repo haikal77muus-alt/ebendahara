@@ -652,6 +652,7 @@ body {
     /* Sembunyikan elemen non-cetak */
     #app-header,
     #toolbar-area,
+    #mobile-bottom-nav,
     .no-print,
     .btn-primary,
     .btn-secondary,

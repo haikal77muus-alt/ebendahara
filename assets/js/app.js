@@ -842,6 +842,151 @@ function simpanEditSantri() {
 window.simpanEditSantri = simpanEditSantri;
 
 // ============================================================
+// ATUR KELAS MASSAL (BANYAK SANTRI SEKALIGUS)
+// ============================================================
+let _akmSelectedIds = new Set();
+
+function isBelumBerkelas(kamarKelas) {
+    const k = String(kamarKelas || '').trim();
+    return !k || k === 'Kamar Asrama' || k === '-' || k.toLowerCase() === 'belum diatur';
+}
+
+function openModalAturKelasMassal() {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit untuk mengatur kelas.', 'warning');
+        return;
+    }
+    _akmSelectedIds = new Set();
+    const searchEl = document.getElementById('akm-search-input');
+    const targetEl = document.getElementById('akm-target-kelas');
+    const onlyUnassignedEl = document.getElementById('akm-only-unassigned');
+    const selectAllEl = document.getElementById('akm-select-all');
+    if (searchEl) searchEl.value = '';
+    if (targetEl) targetEl.value = '';
+    if (onlyUnassignedEl) onlyUnassignedEl.checked = true;
+    if (selectAllEl) selectAllEl.checked = false;
+
+    openModal('modal-atur-kelas-massal');
+    renderAturKelasMassalList();
+    renderIcons();
+}
+
+function setQuickKelasAKM(val) {
+    const el = document.getElementById('akm-target-kelas');
+    if (el) el.value = val;
+}
+
+function getAKMFilteredSantri() {
+    const allList = Storage.getSantriByPeriode(activePeriodeId) || [];
+    const q = (document.getElementById('akm-search-input')?.value || '').trim().toLowerCase();
+    const onlyUnassigned = !!document.getElementById('akm-only-unassigned')?.checked;
+
+    const unassignedCount = allList.filter(s => s.is_active === 1 && isBelumBerkelas(s.kamar_kelas)).length;
+    const countBadge = document.getElementById('akm-unassigned-count');
+    if (countBadge) countBadge.textContent = unassignedCount;
+
+    return allList.filter(s => {
+        if (onlyUnassigned && (s.is_active !== 1 || !isBelumBerkelas(s.kamar_kelas))) return false;
+        if (q) {
+            const matchName = (s.nama_santri || '').toLowerCase().includes(q);
+            const matchClass = (s.kamar_kelas || '').toLowerCase().includes(q);
+            if (!matchName && !matchClass) return false;
+        }
+        return true;
+    });
+}
+
+function renderAturKelasMassalList() {
+    const container = document.getElementById('akm-list-container');
+    if (!container) return;
+
+    const list = getAKMFilteredSantri();
+    const selectAllEl = document.getElementById('akm-select-all');
+    if (selectAllEl) {
+        selectAllEl.checked = list.length > 0 && list.every(s => _akmSelectedIds.has(s.id));
+    }
+    updateAKMSelectedCountUI();
+
+    if (list.length === 0) {
+        container.innerHTML = `<p class="p-6 text-center text-xs text-slate-400">Tidak ada santri yang sesuai filter. (Centang atau hapus filter untuk melihat santri lain)</p>`;
+        return;
+    }
+
+    container.innerHTML = list.map(s => {
+        const checked = _akmSelectedIds.has(s.id) ? 'checked' : '';
+        const belum = isBelumBerkelas(s.kamar_kelas);
+        const kelasBadge = belum
+            ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">Belum berkelas</span>`
+            : `<span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-medium">${escHtml(s.kamar_kelas)}</span>`;
+        const boyongTag = s.is_active === 0 ? `<span class="badge-status-boyong ml-1">Boyong</span>` : '';
+
+        return `<label class="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-slate-50 cursor-pointer select-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <input type="checkbox" class="akm-row-cb w-4 h-4 rounded text-emerald-600 shrink-0" value="${s.id}" ${checked}
+                    onchange="toggleSingleAKM(${s.id}, this.checked)">
+                <span class="text-xs sm:text-sm font-medium text-slate-800 truncate">${escHtml(s.nama_santri)}</span>
+                ${boyongTag}
+            </div>
+            <div class="shrink-0">${kelasBadge}</div>
+        </label>`;
+    }).join('');
+}
+
+function toggleSingleAKM(id, isChecked) {
+    if (isChecked) _akmSelectedIds.add(id);
+    else _akmSelectedIds.delete(id);
+
+    const list = getAKMFilteredSantri();
+    const selectAllEl = document.getElementById('akm-select-all');
+    if (selectAllEl) {
+        selectAllEl.checked = list.length > 0 && list.every(s => _akmSelectedIds.has(s.id));
+    }
+    updateAKMSelectedCountUI();
+}
+
+function togglePilihSemuaAKM(checked) {
+    const list = getAKMFilteredSantri();
+    list.forEach(s => {
+        if (checked) _akmSelectedIds.add(s.id);
+        else _akmSelectedIds.delete(s.id);
+    });
+    renderAturKelasMassalList();
+}
+
+function updateAKMSelectedCountUI() {
+    const el = document.getElementById('akm-selected-count');
+    if (el) el.textContent = _akmSelectedIds.size;
+}
+
+function simpanAturKelasMassal() {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit untuk mengatur kelas.', 'warning');
+        return;
+    }
+    const targetKelas = (document.getElementById('akm-target-kelas')?.value || '').trim();
+    if (!targetKelas) {
+        showToast('Pilih atau ketik kelas tujuan terlebih dahulu!', 'warning');
+        return;
+    }
+    if (_akmSelectedIds.size === 0) {
+        showToast('Centang minimal 1 santri yang ingin diatur kelasnya!', 'warning');
+        return;
+    }
+
+    const ids = Array.from(_akmSelectedIds);
+    const updatedCount = Storage.bulkUpdateKelas(ids, targetKelas, activePeriodeId);
+    _akmSelectedIds.clear();
+
+    const selectAllEl = document.getElementById('akm-select-all');
+    if (selectAllEl) selectAllEl.checked = false;
+
+    showToast(`Kelas "${targetKelas}" berhasil diterapkan ke ${updatedCount} santri!`, 'success');
+    loadMatriks();
+    if (typeof loadMasterSantriList === 'function') loadMasterSantriList();
+    renderAturKelasMassalList();
+}
+
+// ============================================================
 // PENGELOLAAN MASTER DATA SANTRI (PER-PERIODE)
 // ============================================================
 function openModalMasterSantri() {
@@ -1253,6 +1398,9 @@ function hitungCekFisik(overrideTarif) {
 // ============================================================
 // BUKU KAS UMUM
 // ============================================================
+let bukukasSearchQuery = '';
+let _bukukasSearchTimer = null;
+
 function loadBukuKas() {
     if (!activePeriodeId) return;
     const bkResult = Storage.getBukuKas(activePeriodeId);
@@ -1260,33 +1408,88 @@ function loadBukuKas() {
     renderBukuKasTable();
 }
 
+function filterBukuKas() {
+    const input = document.getElementById('bukukas-search-input');
+    const clearBtn = document.getElementById('btn-clear-search-bukukas');
+    bukukasSearchQuery = (input?.value || '').trim().toLowerCase();
+    if (clearBtn) {
+        clearBtn.style.display = bukukasSearchQuery ? 'inline-flex' : 'none';
+    }
+    if (_bukukasSearchTimer) clearTimeout(_bukukasSearchTimer);
+    _bukukasSearchTimer = setTimeout(() => {
+        _bukukasSearchTimer = null;
+        renderBukuKasTable();
+    }, 90);
+}
+
+function clearBukuKasSearch() {
+    if (_bukukasSearchTimer) {
+        clearTimeout(_bukukasSearchTimer);
+        _bukukasSearchTimer = null;
+    }
+    const input = document.getElementById('bukukas-search-input');
+    if (input) input.value = '';
+    const clearBtn = document.getElementById('btn-clear-search-bukukas');
+    if (clearBtn) clearBtn.style.display = 'none';
+    bukukasSearchQuery = '';
+    renderBukuKasTable();
+    if (input) input.focus();
+}
+
 function renderBukuKasTable() {
     const tbody = document.getElementById('bukukas-tbody');
     const cardsContainer = document.getElementById('bukukas-cards');
-    const colCount = Auth.isReadOnly() ? 8 : 9;
+    const countDisplay = document.getElementById('bukukas-count-display');
+    const isReadOnly = Auth.isReadOnly();
+    const colCount = isReadOnly ? 8 : 9;
+
     if (bukukasData.length === 0) {
+        if (countDisplay) countDisplay.textContent = '0';
         tbody.innerHTML = `<tr><td colspan="${colCount}" class="py-8 text-center text-slate-400 text-sm">Belum ada transaksi di Buku Kas.</td></tr>`;
         if (cardsContainer) cardsContainer.innerHTML = `<p class="text-center text-slate-400 text-sm py-6">Belum ada transaksi di Buku Kas.</p>`;
         return;
     }
 
+    // Hitung saldo berjalan secara kronologis dari seluruh transaksi terlebih dahulu agar hasil pencarian tetap menampilkan saldo riil
     let saldo = 0;
+    const withSaldo = bukukasData.map((row, idx) => {
+        saldo += (parseFloat(row.debit) || 0) - (parseFloat(row.kredit) || 0);
+        return { row, nomorAsli: idx + 1, saldo };
+    });
+
+    const displayList = bukukasSearchQuery
+        ? withSaldo.filter(({ row }) =>
+            (row.nama_barang && row.nama_barang.toLowerCase().includes(bukukasSearchQuery)) ||
+            (row.keterangan && row.keterangan.toLowerCase().includes(bukukasSearchQuery)) ||
+            (row.bukti && row.bukti.toLowerCase().includes(bukukasSearchQuery)) ||
+            (row.tanggal && row.tanggal.toLowerCase().includes(bukukasSearchQuery)) ||
+            formatHariTanggal(row.tanggal).toLowerCase().includes(bukukasSearchQuery)
+        )
+        : withSaldo;
+
+    if (countDisplay) countDisplay.textContent = displayList.length;
+
+    if (displayList.length === 0) {
+        const msg = `Tidak ada transaksi yang cocok dengan kata kunci "${escHtml(bukukasSearchQuery)}".`;
+        tbody.innerHTML = `<tr><td colspan="${colCount}" class="py-8 text-center text-slate-400 text-sm">${msg}</td></tr>`;
+        if (cardsContainer) cardsContainer.innerHTML = `<p class="text-center text-slate-400 text-sm py-6">${msg}</p>`;
+        return;
+    }
+
     let html = '';
     let cardHtml = '';
-    bukukasData.forEach((row, idx) => {
-        saldo += (parseFloat(row.debit) || 0) - (parseFloat(row.kredit) || 0);
-
+    displayList.forEach(({ row, nomorAsli, saldo: rowSaldo }) => {
         // === Desktop Table Row ===
         html += `<tr>
-            <td class="text-center">${idx + 1}</td>
+            <td class="text-center">${nomorAsli}</td>
             <td class="text-center text-xs font-medium text-slate-600">${formatHariTanggal(row.tanggal)}</td>
             <td class="text-left font-medium text-slate-800">${escHtml(row.nama_barang || '')}</td>
             <td class="text-left text-slate-500 text-xs">${escHtml(row.keterangan || '')}</td>
             <td class="col-debit text-right font-semibold">${row.debit > 0 ? formatRp(row.debit) : ''}</td>
             <td class="col-kredit text-right font-semibold">${row.kredit > 0 ? formatRp(row.kredit) : ''}</td>
-            <td class="col-saldo text-right font-bold">${formatRp(saldo)}</td>
+            <td class="col-saldo text-right font-bold">${formatRp(rowSaldo)}</td>
             <td class="text-center text-xs text-slate-500">${escHtml(row.bukti || '-')}</td>
-            ${!Auth.isReadOnly() ? `
+            ${!isReadOnly ? `
             <td class="text-center col-aksi">
                 <div class="flex items-center justify-center gap-1">
                     <button class="btn-success p-1" title="Edit Baris" onclick="openEditBukuKas(${row.id})"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
@@ -1308,10 +1511,10 @@ function renderBukuKasTable() {
                 <div class="text-right shrink-0">
                     ${isDebit ? `<p class="text-xs font-bold text-emerald-600">+${formatRp(row.debit)}</p>` : ''}
                     ${isKredit ? `<p class="text-xs font-bold text-rose-600">-${formatRp(row.kredit)}</p>` : ''}
-                    <p class="text-[10px] text-slate-400 font-medium">Saldo: ${formatRp(saldo)}</p>
+                    <p class="text-[10px] text-slate-400 font-medium">Saldo: ${formatRp(rowSaldo)}</p>
                 </div>
             </div>
-            ${!Auth.isReadOnly() ? `<div class="flex items-center gap-2 mt-1.5 pt-1.5 border-t border-slate-100">
+            ${!isReadOnly ? `<div class="flex items-center gap-2 mt-1.5 pt-1.5 border-t border-slate-100">
                 <button class="btn-success px-2.5 py-1 text-xs flex items-center gap-1 rounded-md" onclick="openEditBukuKas(${row.id})"><i data-lucide="edit-3" class="w-3 h-3"></i> Edit</button>
                 <button class="btn-danger px-2.5 py-1 text-xs flex items-center gap-1 rounded-md" onclick="konfirmasiHapusBK(${row.id})"><i data-lucide="trash-2" class="w-3 h-3"></i> Hapus</button>
             </div>` : ''}
@@ -1478,6 +1681,7 @@ function renderPinjamanTable() {
             <td class="text-center col-aksi">
                 <div class="flex items-center justify-center gap-1">
                     ${!lunas ? `<button class="btn-success px-2 py-1 text-xs flex items-center gap-1" onclick="openCicilModal(${row.id})"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Cicil</button>` : ''}
+                    <button class="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition" title="Edit Pinjaman" onclick="openEditPinjamanModal(${row.id})"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
                     <button class="btn-danger p-1" title="Hapus Pinjaman" onclick="konfirmasiHapusPinjaman(${row.id})"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
             </td>` : ''}
@@ -1502,6 +1706,7 @@ function renderPinjamanTable() {
             </div>
             ${!Auth.isReadOnly() ? `<div class="flex items-center gap-2 pt-1.5 border-t border-slate-100">
                 ${!lunas ? `<button class="btn-success px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg" onclick="openCicilModal(${row.id})"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Cicil</button>` : ''}
+                <button class="px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 font-medium" onclick="openEditPinjamanModal(${row.id})"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit</button>
                 <button class="btn-danger px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg" onclick="konfirmasiHapusPinjaman(${row.id})"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus</button>
             </div>` : ''}
         </div>`;
@@ -1542,6 +1747,58 @@ function tambahPinjaman() {
         document.getElementById('pj-keperluan').value = '';
         document.getElementById('pj-jumlah').value = '';
         document.getElementById('pj-bukti').value = '';
+        loadPinjaman();
+        loadBukuKas();
+        loadDashboard();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+function openEditPinjamanModal(id) {
+    if (Auth.isReadOnly()) {
+        showToast('Akses ditolak!', 'warning');
+        return;
+    }
+    const row = pinjamanData.find(r => r.id === parseInt(id));
+    if (!row) return;
+    document.getElementById('edit-pj-id').value = row.id;
+    document.getElementById('edit-pj-tanggal').value = row.tanggal || '';
+    document.getElementById('edit-pj-nama').value = row.nama_peminjam || '';
+    document.getElementById('edit-pj-keperluan').value = row.keperluan || '';
+    document.getElementById('edit-pj-jumlah').value = row.total_ambil || 0;
+    document.getElementById('edit-pj-bukti').value = row.tanda_bukti || '';
+    openModal('modal-edit-pj');
+}
+
+function simpanEditPinjaman() {
+    if (Auth.isReadOnly()) {
+        showToast('Akses ditolak!', 'warning');
+        return;
+    }
+    const id = document.getElementById('edit-pj-id').value;
+    const tanggal = document.getElementById('edit-pj-tanggal').value;
+    const nama = (document.getElementById('edit-pj-nama').value || '').trim();
+    const keperluan = (document.getElementById('edit-pj-keperluan').value || '').trim();
+    const jumlah = parseFloat(document.getElementById('edit-pj-jumlah').value) || 0;
+    const bukti = (document.getElementById('edit-pj-bukti').value || '').trim();
+
+    if (!nama || jumlah <= 0) {
+        showToast('Nama dan nominal pinjaman wajib diisi', 'warning');
+        return;
+    }
+
+    try {
+        Storage.updatePinjaman({
+            id: parseInt(id),
+            tanggal,
+            nama_peminjam: nama,
+            keperluan,
+            total_ambil: jumlah,
+            tanda_bukti: bukti
+        });
+        showToast('Catatan pinjaman berhasil diperbarui & disinkronkan ke Buku Kas', 'success');
+        closeModal('modal-edit-pj');
         loadPinjaman();
         loadBukuKas();
         loadDashboard();
@@ -1727,18 +1984,18 @@ function openModalCetakLPJ() {
             <p style="text-align:right; font-size: 0.85rem; margin-bottom: 1.5rem; color: #475569;">
                 Diketahui pada: ${tglCetak}
             </p>
-            <div style="display:flex; justify-content: space-between; padding: 0 3rem;">
+            <div class="flex flex-col sm:flex-row print:flex-row justify-between gap-6 px-2 sm:px-8">
                 <div class="ttd-box" style="text-align:center;">
                     <p style="font-weight: 600; margin-bottom: 0.25rem; font-size: 0.9rem;">Mengetahui,<br>Pembina Asrama & Pondok</p>
-                    <div style="height: 70px;"></div>
-                    <div style="border-top: 1px solid #333; display: inline-block; min-width: 190px; padding-top: 4px;">
+                    <div style="height: 64px;"></div>
+                    <div style="border-top: 1px solid #333; display: inline-block; min-width: 170px; padding-top: 4px;">
                         <p style="font-size: 0.85rem;">( ________________________ )</p>
                     </div>
                 </div>
                 <div class="ttd-box" style="text-align:center;">
                     <p style="font-weight: 600; margin-bottom: 0.25rem; font-size: 0.9rem;">Dibuat oleh,<br>Bendahara</p>
-                    <div style="height: 70px;"></div>
-                    <div style="border-top: 1px solid #333; display: inline-block; min-width: 190px; padding-top: 4px;">
+                    <div style="height: 64px;"></div>
+                    <div style="border-top: 1px solid #333; display: inline-block; min-width: 170px; padding-top: 4px;">
                         <p style="font-size: 0.85rem;">( ${escHtml(user ? user.nama : 'Bendahara')} )</p>
                     </div>
                 </div>
