@@ -1900,29 +1900,36 @@ function openModalCetakLPJ() {
         saldoBerjalan += (parseFloat(r.debit) || 0) - (parseFloat(r.kredit) || 0);
         return `<tr>
             <td style="text-align:center">${i+1}</td>
-            <td style="text-align:center">${formatHariTanggal(r.tanggal)}</td>
+            <td class="print-nowrap" style="text-align:center">${formatHariTanggal(r.tanggal)}</td>
             <td>${escHtml(r.nama_barang || '')}</td>
-            <td>${escHtml(r.keterangan || '')}</td>
-            <td style="text-align:right">${r.debit > 0 ? formatRp(r.debit) : ''}</td>
-            <td style="text-align:right">${r.kredit > 0 ? formatRp(r.kredit) : ''}</td>
-            <td style="text-align:right;font-weight:bold">${formatRp(saldoBerjalan)}</td>
+            <td>${escHtml(r.keterangan || '-')}</td>
+            <td class="print-nowrap" style="text-align:right; color:#15803d">${r.debit > 0 ? formatRp(r.debit) : '-'}</td>
+            <td class="print-nowrap" style="text-align:right; color:#b91c1c">${r.kredit > 0 ? formatRp(r.kredit) : '-'}</td>
+            <td class="print-nowrap" style="text-align:right; font-weight:700">${formatRp(saldoBerjalan)}</td>
         </tr>`;
     }).join('');
 
     const totalDebit = bkResult.total_debit;
     const totalKredit = bkResult.total_kredit;
+    const saldoAkhir = totalDebit - totalKredit;
 
     // Pinjaman belum lunas
     const pjBelumLunas = pjResult.data.filter(p => p.total_kembali < p.total_ambil);
+    let pjTotalAmbil = 0;
+    let pjTotalKembali = 0;
+    let pjTotalSisa = 0;
     const pjRows = pjBelumLunas.map((p, i) => {
         const sisa = p.total_ambil - p.total_kembali;
+        pjTotalAmbil += (parseFloat(p.total_ambil) || 0);
+        pjTotalKembali += (parseFloat(p.total_kembali) || 0);
+        pjTotalSisa += sisa;
         return `<tr>
             <td style="text-align:center">${i+1}</td>
             <td>${escHtml(p.nama_peminjam)}</td>
             <td>${escHtml(p.keperluan || '-')}</td>
-            <td style="text-align:right">${formatRp(p.total_ambil)}</td>
-            <td style="text-align:right">${formatRp(p.total_kembali)}</td>
-            <td style="text-align:right;font-weight:bold;color:#dc2626">${formatRp(sisa)}</td>
+            <td class="print-nowrap" style="text-align:right">${formatRp(p.total_ambil)}</td>
+            <td class="print-nowrap" style="text-align:right">${formatRp(p.total_kembali)}</td>
+            <td class="print-nowrap" style="text-align:right; font-weight:bold; color:#dc2626">${formatRp(sisa)}</td>
         </tr>`;
     }).join('');
 
@@ -1931,62 +1938,76 @@ function openModalCetakLPJ() {
     const user = Auth.getCurrentUser();
 
     container.innerHTML = `
-        <div style="text-align:center; margin-bottom: 1.5rem;">
-            <h2 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem; color: #1e293b;">LAPORAN PERTANGGUNGJAWABAN (LPJ) KAS</h2>
-            <h3 style="font-size: 1rem; font-weight: 600; color: #475569;">E-Bendahara — Kas Asrama & Pondok</h3>
-            <p style="font-size: 0.85rem; color: #64748b;">Periode: ${escHtml(periodeNama)}</p>
+        <div class="print-kop">
+            <h2 style="font-size: 1.25rem; font-weight: 800; letter-spacing: 0.03em; margin-bottom: 0.2rem; color: #0f172a; text-transform: uppercase;">
+                Laporan Pertanggungjawaban (LPJ) Kas
+            </h2>
+            <h3 style="font-size: 0.98rem; font-weight: 600; color: #334155;">E-Bendahara — Kas Asrama &amp; Pondok</h3>
+            <p style="font-size: 0.85rem; color: #475569; margin-top: 0.15rem;">
+                Periode: <strong>${escHtml(periodeNama)}</strong> &nbsp;|&nbsp; Dicetak: ${tglCetak}
+            </p>
         </div>
 
-        <h4 style="font-weight: 700; margin-bottom: 0.5rem; font-size: 0.9rem; color: #1e293b;">A. Buku Kas Umum</h4>
-        <table class="print-table" style="width:100%; border-collapse:collapse; margin-bottom: 1.25rem;">
-            <thead>
-                <tr>
-                    <th style="width:40px">No</th>
-                    <th style="width:100px">Tanggal</th>
-                    <th>Nama Barang / Uraian</th>
-                    <th>Keterangan</th>
-                    <th style="width:100px">Debit</th>
-                    <th style="width:100px">Kredit</th>
-                    <th style="width:110px">Saldo</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${bkRows || '<tr><td colspan="7" style="text-align:center; padding:12px">Tidak ada transaksi</td></tr>'}
-            </tbody>
-            <tfoot>
-                <tr style="font-weight:bold; background:#f1f5f9">
-                    <td colspan="4" style="text-align:right; padding:8px">TOTAL</td>
-                    <td style="text-align:right; color:#16a34a">${formatRp(totalDebit)}</td>
-                    <td style="text-align:right; color:#dc2626">${formatRp(totalKredit)}</td>
-                    <td style="text-align:right; color:#1e40af">${formatRp(totalDebit - totalKredit)}</td>
-                </tr>
-            </tfoot>
-        </table>
+        <h4 class="print-section-title">A. Buku Kas Umum</h4>
+        <div class="print-table-wrap">
+            <table class="print-table">
+                <thead>
+                    <tr>
+                        <th style="width:42px">No</th>
+                        <th style="width:120px">Tanggal</th>
+                        <th>Nama Barang / Uraian</th>
+                        <th>Keterangan</th>
+                        <th style="width:115px">Debit (Masuk)</th>
+                        <th style="width:115px">Kredit (Keluar)</th>
+                        <th style="width:120px">Saldo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${bkRows || '<tr><td colspan="7" style="text-align:center; padding:12px">Tidak ada transaksi</td></tr>'}
+                    <tr class="print-total-row">
+                        <td colspan="4" style="text-align:right">TOTAL KESELURUHAN</td>
+                        <td class="print-nowrap" style="text-align:right; color:#15803d">${formatRp(totalDebit)}</td>
+                        <td class="print-nowrap" style="text-align:right; color:#b91c1c">${formatRp(totalKredit)}</td>
+                        <td class="print-nowrap" style="text-align:right; color:#1e40af">${formatRp(saldoAkhir)}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
         ${pjBelumLunas.length > 0 ? `
-        <h4 style="font-weight: 700; margin-bottom: 0.5rem; font-size: 0.9rem; color: #1e293b;">B. Rekapitulasi Pinjaman Belum Lunas</h4>
-        <table class="print-table" style="width:100%; border-collapse:collapse; margin-bottom: 1.25rem;">
-            <thead>
-                <tr>
-                    <th style="width:40px">No</th>
-                    <th>Nama Peminjam</th>
-                    <th>Keperluan</th>
-                    <th style="width:100px">Total Ambil</th>
-                    <th style="width:100px">Sudah Kembali</th>
-                    <th style="width:110px">Sisa Hutang</th>
-                </tr>
-            </thead>
-            <tbody>${pjRows}</tbody>
-        </table>
+        <h4 class="print-section-title">B. Rekapitulasi Pinjaman Belum Lunas</h4>
+        <div class="print-table-wrap">
+            <table class="print-table">
+                <thead>
+                    <tr>
+                        <th style="width:42px">No</th>
+                        <th>Nama Peminjam</th>
+                        <th>Keperluan</th>
+                        <th style="width:115px">Total Ambil</th>
+                        <th style="width:115px">Sudah Kembali</th>
+                        <th style="width:120px">Sisa Hutang</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${pjRows}
+                    <tr class="print-total-row">
+                        <td colspan="3" style="text-align:right">TOTAL PINJAMAN BELUM LUNAS</td>
+                        <td class="print-nowrap" style="text-align:right">${formatRp(pjTotalAmbil)}</td>
+                        <td class="print-nowrap" style="text-align:right">${formatRp(pjTotalKembali)}</td>
+                        <td class="print-nowrap" style="text-align:right; color:#dc2626">${formatRp(pjTotalSisa)}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         ` : ''}
 
-        <div class="ttd-section" style="margin-top: 2.5rem;">
-            <p style="text-align:right; font-size: 0.85rem; margin-bottom: 1.5rem; color: #475569;">
-                Diketahui pada: ${tglCetak}
+        <div class="ttd-section" style="margin-top: 2.25rem;">
+            <p style="text-align:right; font-size: 0.85rem; margin-bottom: 1.5rem; color: #334155;">
+                Dilaporkan pada: <strong>${tglCetak}</strong>
             </p>
             <div class="flex flex-col sm:flex-row print:flex-row justify-between gap-6 px-2 sm:px-8">
                 <div class="ttd-box" style="text-align:center;">
-                    <p style="font-weight: 600; margin-bottom: 0.25rem; font-size: 0.9rem;">Mengetahui,<br>Pembina Asrama & Pondok</p>
+                    <p style="font-weight: 600; margin-bottom: 0.25rem; font-size: 0.9rem;">Mengetahui,<br>Pembina Asrama &amp; Pondok</p>
                     <div style="height: 64px;"></div>
                     <div style="border-top: 1px solid #333; display: inline-block; min-width: 170px; padding-top: 4px;">
                         <p style="font-size: 0.85rem;">( ________________________ )</p>

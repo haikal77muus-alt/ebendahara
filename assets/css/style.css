@@ -646,6 +646,60 @@ body {
 }
 
 /* ============================================================
+   Pratinjau & Cetak LPJ — Gaya Tabel Laporan Formal
+   ============================================================ */
+.print-kop {
+    text-align: center;
+    padding-bottom: 0.9rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 3px double #1e293b;
+}
+.print-section-title {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: #0f172a;
+    margin: 1.1rem 0 0.5rem;
+    padding-left: 0.5rem;
+    border-left: 3px solid #1e293b;
+}
+.print-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 1.25rem;
+}
+.print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    color: #1e293b;
+    background: #ffffff;
+}
+.print-table th,
+.print-table td {
+    border: 1px solid #475569;
+    padding: 0.45rem 0.6rem;
+    vertical-align: middle;
+}
+.print-table thead th {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+.print-table tbody tr:nth-child(even):not(.print-total-row) {
+    background: #f8fafc;
+}
+.print-table tr.print-total-row td {
+    background: #e2e8f0 !important;
+    font-weight: 800;
+    border-top: 2px solid #1e293b;
+    padding: 0.55rem 0.6rem;
+}
+.print-nowrap {
+    white-space: nowrap;
+}
+
+/* ============================================================
    @media print — Cetak LPJ
    ============================================================ */
 @media print {
@@ -666,24 +720,33 @@ body {
 
     body {
         background: white;
-        font-size: 11pt;
+        font-size: 10pt;
         color: black;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
 
-    /* Print Modal full width */
+    /* Print Modal full width & multi-page safe */
     .print-target {
         position: static !important;
+        display: block !important;
         background: none !important;
+        overflow: visible !important;
+        height: auto !important;
     }
     .print-target .modal-box {
         max-width: 100% !important;
         width: 100% !important;
         box-shadow: none !important;
         padding: 0 !important;
+        margin: 0 !important;
         border-radius: 0 !important;
         max-height: none !important;
+        overflow: visible !important;
+        transform: none !important;
+    }
+    .print-table-wrap {
+        overflow: visible !important;
     }
 
     /* Print tables */
@@ -691,21 +754,30 @@ body {
         width: 100%;
         border-collapse: collapse;
         page-break-inside: auto;
+        font-size: 9.5pt;
+    }
+    .print-table thead {
+        display: table-header-group;
+    }
+    .print-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
     .print-table th,
     .print-table td {
-        border: 1px solid #333;
-        padding: 4px 8px;
-        font-size: 10pt;
+        border: 1px solid #334155;
+        padding: 4px 7px;
+        font-size: 9.5pt;
     }
-    .print-table th {
-        background: #e5e7eb !important;
+    .print-table thead th {
+        background: #e2e8f0 !important;
         font-weight: bold;
     }
 
     /* Kolom Tanda Tangan */
     .ttd-section {
         margin-top: 2rem;
+        break-inside: avoid;
         page-break-inside: avoid;
     }
     .ttd-box {
