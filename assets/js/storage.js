@@ -766,100 +766,158 @@ const Storage = {
         }
         const newId = globalMaxId + 1;
         let createdSantri = null;
+        const cleanNama = nama_santri.trim();
+        const cleanKelas = (kamar_kelas || '').trim();
+        const today = new Date().toISOString().split('T')[0];
 
-        // Tambahkan ke periode target dan periode setelahnya (p.id >= tid)
-        db.periode.forEach(p => {
-            if (p.id >= tid) {
-                if (!Array.isArray(p.santri_list)) p.santri_list = [];
-                const maxUrutan = p.santri_list.reduce((max, s) => Math.max(max, s.urutan || 0), 0);
-                const newObj = {
-                    id: newId,
-                    nama_santri: nama_santri.trim(),
-                    kamar_kelas: (kamar_kelas || '').trim(),
-                    is_active: 1,
-                    urutan: maxUrutan + 1,
-                    tgl_boyong: null,
-                    alasan_boyong: null
-                };
-                p.santri_list.push(newObj);
-                if (p.id === tid) createdSantri = newObj;
+        // Tambahkan ke periode target dan periode setelahnya (p.id >= tid) secara kronologis dengan kenaikan kelas otomatis
+        const sortedPeriodes = [...db.periode].filter(p => p.id >= tid).sort((a, b) => a.id - b.id);
+        let rollingKelas = cleanKelas;
+        let prevWasLulus = /\blulus\b/i.test(rollingKelas);
+
+        sortedPeriodes.forEach(p => {
+            if (!Array.isArray(p.santri_list)) p.santri_list = [];
+            const maxUrutan = p.santri_list.reduce((max, s) => Math.max(max, s.urutan || 0), 0);
+
+            let kelasUntukPeriode = rollingKelas;
+            let isActive = 1;
+            let tglBoyong = null;
+            let alasanBoyong = null;
+
+            if (p.id > tid) {
+                if (!prevWasLulus) {
+                    kelasUntukPeriode = promoteKamarKelas(rollingKelas);
+                    const baruLulus = /\blulus\b/i.test(kelasUntukPeriode);
+                    if (baruLulus) {
+                        isActive = 0;
+                        tglBoyong = today;
+                        alasanBoyong = 'Lulus (Kelas Akhir)';
+                        prevWasLulus = true;
+                    }
+                    rollingKelas = kelasUntukPeriode;
+                } else {
+                    isActive = 0;
+                    tglBoyong = today;
+                    alasanBoyong = 'Lulus (Kelas Akhir)';
+                }
             }
+
+            const newObj = {
+                id: newId,
+                nama_santri: cleanNama,
+                kamar_kelas: kelasUntukPeriode,
+                is_active: isActive,
+                urutan: maxUrutan + 1,
+                tgl_boyong: tglBoyong,
+                alasan_boyong: alasanBoyong
+            };
+            p.santri_list.push(newObj);
+            if (p.id === tid) createdSantri = newObj;
         });
 
-        // Simpan juga ke master_santri global untuk template masa depan
+        // Simpan juga ke master_santri global
         if (!Array.isArray(db.master_santri)) db.master_santri = [];
         if (!db.master_santri.some(s => s.id === newId)) {
             db.master_santri.push({
                 id: newId,
-                nama_santri: nama_santri.trim(),
-                kamar_kelas: (kamar_kelas || '').trim(),
-                is_active: 1,
+                nama_santri: cleanNama,
+                kamar_kelas: rollingKelas,
+                is_active: prevWasLulus ? 0 : 1,
                 urutan: newId,
-                tgl_boyong: null
+                tgl_boyong: prevWasLulus ? today : null
             });
         }
 
         this.saveData(db);
-        return createdSantri || { id: newId, nama_santri, kamar_kelas };
+        return createdSantri || { id: newId, nama_santri: cleanNama, kamar_kelas: cleanKelas };
+    },
+
+    /**
+     * Helper internal: terapkan kelas pada periode target (tid), lalu otomatis naikkan
+     * 1 tingkat per tahun ajaran untuk seluruh periode berikutnya (p.id > tid).
+     */
+    _cascadeKelasToFuturePeriodes(db, santriId, baseKelas, tid, namaSantri = null) {
+        const sortedPeriodes = [...(db.periode || [])].filter(p => p.id >= tid).sort((a, b) => a.id - b.id);
+        const today = new Date().toISOString().split('T')[0];
+        let rollingKelas = baseKelas;
+        let prevWasLulus = /\blulus\b/i.test(baseKelas);
+        let updatedInTarget = null;
+        let countTarget = 0;
+
+        sortedPeriodes.forEach(p => {
+            if (!Array.isArray(p.santri_list)) return;
+            const s = p.santri_list.find(x => x.id === santriId);
+
+            if (p.id === tid) {
+                if (s) {
+                    if (namaSantri !== null) s.nama_santri = namaSantri;
+                    s.kamar_kelas = baseKelas;
+                    updatedInTarget = s;
+                    countTarget = 1;
+                }
+            } else {
+                const nextKelas = prevWasLulus ? rollingKelas : promoteKamarKelas(rollingKelas);
+                const baruLulus = !prevWasLulus && /\blulus\b/i.test(nextKelas);
+                rollingKelas = nextKelas;
+                if (/\blulus\b/i.test(nextKelas)) prevWasLulus = true;
+
+                if (s) {
+                    if (namaSantri !== null) s.nama_santri = namaSantri;
+                    if (s.is_active === 1) {
+                        s.kamar_kelas = rollingKelas;
+                        if (baruLulus || prevWasLulus) {
+                            s.is_active = 0;
+                            if (!s.tgl_boyong) s.tgl_boyong = today;
+                            if (!s.alasan_boyong) s.alasan_boyong = 'Lulus (Kelas Akhir)';
+                        }
+                    } else if (/\blulus\b/i.test(rollingKelas)) {
+                        s.kamar_kelas = rollingKelas;
+                    }
+                }
+            }
+        });
+
+        if (Array.isArray(db.master_santri)) {
+            const ms = db.master_santri.find(x => x.id === santriId);
+            if (ms) {
+                if (namaSantri !== null) ms.nama_santri = namaSantri;
+                ms.kamar_kelas = rollingKelas;
+            }
+        }
+
+        return { updatedInTarget, countTarget };
     },
 
     updateSantri(id, { nama_santri, kamar_kelas }, targetPeriodeId) {
         const db = this.getData();
         const tid = parseInt(targetPeriodeId || (this.getActivePeriode() || {}).id);
         const sid = parseInt(id);
-        let updated = null;
+        const cleanNama = nama_santri.trim();
+        const cleanKelas = (kamar_kelas || '').trim() || 'Kamar Asrama';
 
-        db.periode.forEach(p => {
-            if (p.id >= tid && Array.isArray(p.santri_list)) {
-                const s = p.santri_list.find(x => x.id === sid);
-                if (s) {
-                    s.nama_santri = nama_santri.trim();
-                    s.kamar_kelas = (kamar_kelas || '').trim();
-                    if (p.id === tid) updated = s;
-                }
-            }
-        });
-
-        if (Array.isArray(db.master_santri)) {
-            const ms = db.master_santri.find(x => x.id === sid);
-            if (ms) {
-                ms.nama_santri = nama_santri.trim();
-                ms.kamar_kelas = (kamar_kelas || '').trim();
-            }
-        }
+        const { updatedInTarget } = this._cascadeKelasToFuturePeriodes(db, sid, cleanKelas, tid, cleanNama);
 
         this.saveData(db);
-        return updated;
+        return updatedInTarget;
     },
 
     /**
-     * Atur kelas secara massal untuk banyak santri sekaligus (1x save & sync)
+     * Atur kelas secara massal untuk banyak santri sekaligus (1x save & sync),
+     * otomatis menaikkan kelas berjenjang ke tahun-tahun ajaran berikutnya.
      */
     bulkUpdateKelas(santriIds, kamarKelas, targetPeriodeId) {
         const db = this.getData();
         const tid = parseInt(targetPeriodeId || (this.getActivePeriode() || {}).id);
-        const idSet = new Set((santriIds || []).map(x => parseInt(x, 10)));
         const cleanKelas = (kamarKelas || '').trim() || 'Kamar Asrama';
         let count = 0;
 
-        db.periode.forEach(p => {
-            if (p.id >= tid && Array.isArray(p.santri_list)) {
-                p.santri_list.forEach(s => {
-                    if (idSet.has(s.id)) {
-                        s.kamar_kelas = cleanKelas;
-                        if (p.id === tid) count++;
-                    }
-                });
+        (santriIds || []).forEach(rawId => {
+            const sid = parseInt(rawId, 10);
+            if (!isNaN(sid)) {
+                const res = this._cascadeKelasToFuturePeriodes(db, sid, cleanKelas, tid, null);
+                count += res.countTarget;
             }
         });
-
-        if (Array.isArray(db.master_santri)) {
-            db.master_santri.forEach(ms => {
-                if (idSet.has(ms.id)) {
-                    ms.kamar_kelas = cleanKelas;
-                }
-            });
-        }
 
         if (count > 0) {
             this.saveData(db);
