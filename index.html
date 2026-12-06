@@ -18,12 +18,12 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=4.8_mobile_ui_polish">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.9_compact_bk_pj">
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=4.8_mobile_ui_polish"></script>
-    <script src="assets/js/storage.js?v=4.8_mobile_ui_polish"></script>
-    <script src="assets/js/auth.js?v=4.8_mobile_ui_polish"></script>
+    <script src="assets/js/cloud-sync.js?v=4.9_compact_bk_pj"></script>
+    <script src="assets/js/storage.js?v=4.9_compact_bk_pj"></script>
+    <script src="assets/js/auth.js?v=4.9_compact_bk_pj"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -427,48 +427,48 @@
         <!-- ========== TAB: BUKU KAS ========== -->
         <section id="tab-bukukas" class="tab-content hidden">
             <!-- Form Input Cepat -->
-            <div id="box-tambah-bukukas" class="bg-white rounded-2xl sm:rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
-                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
-                    <span class="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                        <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
+            <div id="box-tambah-bukukas" class="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-sm mb-3 sm:mb-4">
+                <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2 mb-2 sm:mb-3">
+                    <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600"></i>
                     </span>
                     Tambah Transaksi Buku Kas
                 </h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-1.5 sm:gap-2.5">
                     <div class="col-span-2 sm:col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanggal</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Tanggal</label>
                         <input type="date" id="bk-tanggal" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[150px]">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Nama Barang</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Nama Barang</label>
                         <input type="text" id="bk-nama" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
                             placeholder="Nama barang/uraian">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[120px]">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Keterangan</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Keterangan</label>
                         <input type="text" id="bk-ket" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
                             placeholder="Keterangan transaksi">
                     </div>
                     <div class="col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Debit (Rp)</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Debit (Rp)</label>
                         <input type="number" id="bk-debit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
                     <div class="col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Kredit (Rp)</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Kredit (Rp)</label>
                         <input type="number" id="bk-kredit" inputmode="numeric" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
                     <div class="col-span-2 sm:col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Bukti</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Bukti</label>
                         <input type="text" id="bk-bukti" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="Nota / -">
                     </div>
-                    <button class="btn-primary col-span-2 sm:col-span-3 lg:col-span-1 justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm" onclick="tambahBukuKas()">
-                        <i data-lucide="save" class="w-4 h-4"></i> Simpan
+                    <button class="btn-primary col-span-2 sm:col-span-3 lg:col-span-1 justify-center py-2 text-xs sm:text-sm rounded-lg shadow-sm" onclick="tambahBukuKas()">
+                        <i data-lucide="save" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Simpan
                     </button>
                 </div>
             </div>
 
             <!-- Filter Pencarian Buku Kas -->
-            <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm mb-4 flex items-center justify-between gap-3 flex-wrap">
+            <div class="bg-white rounded-xl p-2.5 sm:p-3 border border-slate-200 shadow-sm mb-2.5 sm:mb-4 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
                 <div class="relative flex-1 min-w-[220px] max-w-md">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                     <input type="text" id="bukukas-search-input" class="quick-input text-xs pl-9 pr-8 w-full"
@@ -507,44 +507,44 @@
                 </table>
             </div>
             <!-- Kartu Buku Kas (Khusus Tampilan HP) -->
-            <div id="bukukas-cards" class="sm:hidden space-y-2">
-                <p class="text-center text-slate-400 text-sm py-6">Memuat data buku kas...</p>
+            <div id="bukukas-cards" class="sm:hidden space-y-1.5">
+                <p class="text-center text-slate-400 text-xs py-6">Memuat data buku kas...</p>
             </div>
         </section>
 
         <!-- ========== TAB: PINJAMAN ========== -->
         <section id="tab-pinjaman" class="tab-content hidden">
             <!-- Form Tambah Pinjaman -->
-            <div id="box-tambah-pinjaman" class="bg-white rounded-2xl sm:rounded-xl p-4 border border-slate-200 shadow-sm mb-4">
-                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
-                    <span class="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
-                        <i data-lucide="plus-circle" class="w-4 h-4 text-amber-600"></i>
+            <div id="box-tambah-pinjaman" class="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-sm mb-3 sm:mb-4">
+                <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2 mb-2 sm:mb-3">
+                    <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600"></i>
                     </span>
                     Catat Pinjaman / Kasbon Baru
                 </h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-end gap-1.5 sm:gap-2.5">
                     <div class="col-span-2 sm:col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanggal</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Tanggal</label>
                         <input type="date" id="pj-tanggal" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[140px]">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Nama Peminjam</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Nama Peminjam</label>
                         <input type="text" id="pj-nama" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white" placeholder="Nama peminjam">
                     </div>
                     <div class="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[140px]">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Keperluan</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Keperluan</label>
                         <input type="text" id="pj-keperluan" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white" placeholder="Untuk apa">
                     </div>
                     <div class="col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Total Ambil (Rp)</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Total Ambil (Rp)</label>
                         <input type="number" id="pj-jumlah" inputmode="numeric" class="quick-input text-sm w-full lg:w-32 bg-slate-50/70 focus:bg-white" placeholder="0" min="0">
                     </div>
                     <div class="col-span-1">
-                        <label class="text-xs font-semibold text-slate-600 block mb-1">Tanda Bukti</label>
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Tanda Bukti</label>
                         <input type="text" id="pj-bukti" class="quick-input text-sm w-full lg:w-28 bg-slate-50/70 focus:bg-white" placeholder="Kwitansi">
                     </div>
-                    <button class="btn-primary bg-amber-600 hover:bg-amber-700 col-span-2 sm:col-span-1 lg:col-span-1 justify-center py-2.5 sm:py-2 rounded-xl sm:rounded-lg shadow-sm" onclick="tambahPinjaman()">
-                        <i data-lucide="save" class="w-4 h-4"></i> Simpan
+                    <button class="btn-primary bg-amber-600 hover:bg-amber-700 col-span-2 sm:col-span-1 lg:col-span-1 justify-center py-2 text-xs sm:text-sm rounded-lg shadow-sm" onclick="tambahPinjaman()">
+                        <i data-lucide="save" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Simpan
                     </button>
                 </div>
             </div>
@@ -575,8 +575,8 @@
                 </table>
             </div>
             <!-- Kartu Pinjaman (Khusus Tampilan HP) -->
-            <div id="pinjaman-cards" class="sm:hidden space-y-3">
-                <p class="text-center text-slate-400 text-sm py-6">Memuat data pinjaman...</p>
+            <div id="pinjaman-cards" class="sm:hidden space-y-2">
+                <p class="text-center text-slate-400 text-xs py-6">Memuat data pinjaman...</p>
             </div>
         </section>
 
@@ -1400,7 +1400,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=4.8_mobile_ui_polish"></script>
+        <script src="assets/js/app.js?v=4.9_compact_bk_pj"></script>
 </body>
 
 </html>

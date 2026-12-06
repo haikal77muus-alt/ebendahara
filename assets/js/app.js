@@ -1505,18 +1505,18 @@ function renderBukuKasTable() {
         cardHtml += `<div class="mobile-card-bk border-l-4 ${borderColor}">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-slate-800 text-sm truncate">${escHtml(row.nama_barang || '-')}</p>
-                    <p class="text-[11px] text-slate-400">${formatHariTanggal(row.tanggal)}${row.keterangan ? ' · ' + escHtml(row.keterangan) : ''}${row.bukti && row.bukti !== '-' ? ' · ' + escHtml(row.bukti) : ''}</p>
+                    <p class="font-semibold text-slate-800 text-xs truncate">${escHtml(row.nama_barang || '-')}</p>
+                    <p class="text-[10px] text-slate-400 leading-snug">${formatHariTanggal(row.tanggal)}${row.keterangan ? ' · ' + escHtml(row.keterangan) : ''}${row.bukti && row.bukti !== '-' ? ' · ' + escHtml(row.bukti) : ''}</p>
                 </div>
                 <div class="text-right shrink-0">
-                    ${isDebit ? `<p class="text-xs font-bold text-emerald-600">+${formatRp(row.debit)}</p>` : ''}
-                    ${isKredit ? `<p class="text-xs font-bold text-rose-600">-${formatRp(row.kredit)}</p>` : ''}
+                    ${isDebit ? `<p class="text-[11px] font-bold text-emerald-600">+${formatRp(row.debit)}</p>` : ''}
+                    ${isKredit ? `<p class="text-[11px] font-bold text-rose-600">-${formatRp(row.kredit)}</p>` : ''}
                     <p class="text-[10px] text-slate-400 font-medium">Saldo: ${formatRp(rowSaldo)}</p>
                 </div>
             </div>
-            ${!isReadOnly ? `<div class="flex items-center gap-2 mt-1.5 pt-1.5 border-t border-slate-100">
-                <button class="btn-success px-2.5 py-1 text-xs flex items-center gap-1 rounded-md" onclick="openEditBukuKas(${row.id})"><i data-lucide="edit-3" class="w-3 h-3"></i> Edit</button>
-                <button class="btn-danger px-2.5 py-1 text-xs flex items-center gap-1 rounded-md" onclick="konfirmasiHapusBK(${row.id})"><i data-lucide="trash-2" class="w-3 h-3"></i> Hapus</button>
+            ${!isReadOnly ? `<div class="flex items-center gap-1.5 mt-1 pt-1 border-t border-slate-100">
+                <button class="btn-success px-2 py-0.5 text-[11px] flex items-center gap-1 rounded" onclick="openEditBukuKas(${row.id})"><i data-lucide="edit-3" class="w-3 h-3"></i> Edit</button>
+                <button class="btn-danger px-2 py-0.5 text-[11px] flex items-center gap-1 rounded" onclick="konfirmasiHapusBK(${row.id})"><i data-lucide="trash-2" class="w-3 h-3"></i> Hapus</button>
             </div>` : ''}
         </div>`;
     });
@@ -1690,24 +1690,24 @@ function renderPinjamanTable() {
         // === Mobile Card ===
         const statusBorder = lunas ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/40';
         cardHtml += `<div class="mobile-card ${statusBorder}">
-            <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-start justify-between gap-2 mb-1.5">
                 <div class="min-w-0">
-                    <p class="font-bold text-slate-800 text-sm truncate">${escHtml(row.nama_peminjam)}</p>
-                    <p class="text-[11px] text-slate-500">${escHtml(row.keperluan || '-')}</p>
+                    <p class="font-bold text-slate-800 text-xs truncate">${escHtml(row.nama_peminjam)}</p>
+                    <p class="text-[10px] text-slate-500">${escHtml(row.keperluan || '-')}</p>
                 </div>
                 <div class="shrink-0">${badgeHTML}</div>
             </div>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-2">
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] mb-1.5">
                 <div><span class="text-slate-400">Tanggal:</span> <span class="font-medium text-slate-700">${formatTanggalShort(row.tanggal)}</span></div>
                 <div><span class="text-slate-400">Ambil:</span> <span class="font-bold text-slate-800">${formatRp(row.total_ambil)}</span></div>
                 <div><span class="text-slate-400">Kembali:</span> <span class="font-bold text-emerald-600">${formatRp(row.total_kembali)}</span></div>
                 <div><span class="text-slate-400">Tgl Kembali:</span> <span class="font-medium text-slate-700">${formatTanggalShort(row.tgl_kembali)}</span></div>
                 ${row.tanda_bukti && row.tanda_bukti !== '-' ? `<div class="col-span-2"><span class="text-slate-400">Bukti:</span> <span class="font-medium">${escHtml(row.tanda_bukti)}</span></div>` : ''}
             </div>
-            ${!Auth.isReadOnly() ? `<div class="flex items-center gap-2 pt-1.5 border-t border-slate-100">
-                ${!lunas ? `<button class="btn-success px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg" onclick="openCicilModal(${row.id})"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Cicil</button>` : ''}
-                <button class="px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 font-medium" onclick="openEditPinjamanModal(${row.id})"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit</button>
-                <button class="btn-danger px-3 py-1.5 text-xs flex items-center gap-1 rounded-lg" onclick="konfirmasiHapusPinjaman(${row.id})"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus</button>
+            ${!Auth.isReadOnly() ? `<div class="flex items-center gap-1.5 pt-1 border-t border-slate-100">
+                ${!lunas ? `<button class="btn-success px-2.5 py-1 text-[11px] flex items-center gap-1 rounded-md" onclick="openCicilModal(${row.id})"><i data-lucide="banknote" class="w-3 h-3"></i> Cicil</button>` : ''}
+                <button class="px-2.5 py-1 text-[11px] flex items-center gap-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 font-medium" onclick="openEditPinjamanModal(${row.id})"><i data-lucide="edit-3" class="w-3 h-3"></i> Edit</button>
+                <button class="btn-danger px-2.5 py-1 text-[11px] flex items-center gap-1 rounded-md" onclick="konfirmasiHapusPinjaman(${row.id})"><i data-lucide="trash-2" class="w-3 h-3"></i> Hapus</button>
             </div>` : ''}
         </div>`;
     });
