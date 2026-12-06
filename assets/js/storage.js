@@ -888,7 +888,7 @@ const Storage = {
         return { updatedInTarget, countTarget };
     },
 
-    updateSantri(id, { nama_santri, kamar_kelas }, targetPeriodeId) {
+    updateSantri(id, { nama_santri, kamar_kelas, keterangan }, targetPeriodeId) {
         const db = this.getData();
         const tid = parseInt(targetPeriodeId || (this.getActivePeriode() || {}).id);
         const sid = parseInt(id);
@@ -896,6 +896,10 @@ const Storage = {
         const cleanKelas = (kamar_kelas || '').trim() || 'Kamar Asrama';
 
         const { updatedInTarget } = this._cascadeKelasToFuturePeriodes(db, sid, cleanKelas, tid, cleanNama);
+
+        if (keterangan !== undefined && updatedInTarget) {
+            updatedInTarget.keterangan = String(keterangan || '').trim();
+        }
 
         this.saveData(db);
         return updatedInTarget;
@@ -1160,6 +1164,7 @@ const Storage = {
                 id: s.id,
                 nama_santri: s.nama_santri,
                 kamar_kelas: s.kamar_kelas,
+                keterangan: s.keterangan || '',
                 is_active: s.is_active,
                 tgl_boyong: s.tgl_boyong,
                 alasan_boyong: s.alasan_boyong,

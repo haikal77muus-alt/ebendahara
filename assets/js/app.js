@@ -454,7 +454,8 @@ function getFilteredMatriksList() {
     if (matriksSearchQuery) {
         list = list.filter(s =>
             (s.nama_santri && s.nama_santri.toLowerCase().includes(matriksSearchQuery)) ||
-            (s.kamar_kelas && s.kamar_kelas.toLowerCase().includes(matriksSearchQuery))
+            (s.kamar_kelas && s.kamar_kelas.toLowerCase().includes(matriksSearchQuery)) ||
+            (s.keterangan && s.keterangan.toLowerCase().includes(matriksSearchQuery))
         );
     }
     return list;
@@ -529,11 +530,12 @@ function renderMatriksTable() {
     bulanOrder.forEach(b => {
         headerHTML += `<th>${getBulanShort(b)}<span id="matriks-th-tarif-${b}" class="block text-[9px] font-normal text-slate-300 leading-tight">${formatTarifMini(tarifMap[b])}</span></th>`;
     });
-    // Kolom Tunggakan setelah bulan terakhir, sebelum Aksi
+    // Kolom Tunggakan setelah bulan terakhir, sebelum Aksi, lalu Keterangan di sebelahnya Aksi
     headerHTML += '<th class="col-tunggakan">Tunggakan</th>';
     if (!isReadOnly) {
         headerHTML += '<th class="no-print col-aksi">Aksi</th>';
     }
+    headerHTML += '<th class="col-ket min-w-[130px]">Keterangan</th>';
     headerHTML += '</tr>';
     thead.innerHTML = headerHTML;
 
@@ -546,7 +548,7 @@ function renderMatriksTable() {
     }
 
     // Body
-    const totalCols = bulanOrder.length + (isReadOnly ? 3 : 4);
+    const totalCols = bulanOrder.length + (isReadOnly ? 4 : 5);
     if (displayList.length === 0) {
         const msg = matriksSearchQuery 
             ? `Tidak ada santri yang cocok dengan kata kunci "${escHtml(matriksSearchQuery)}".`
@@ -610,7 +612,7 @@ function renderMatriksTable() {
         if (!isReadOnly) {
             bodyHTML += `<td class="no-print col-aksi">
                 <div class="flex items-center justify-center gap-1">
-                    <button class="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition" title="Edit Data & Kelas Santri" onclick="openEditSantriModal(${s.id})">
+                    <button class="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition" title="Edit Data, Kelas & Keterangan Santri" onclick="openEditSantriModal(${s.id})">
                         <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                     </button>
                     ${isBoyong ? `
@@ -620,6 +622,24 @@ function renderMatriksTable() {
                     `}
                     <button class="btn-danger p-1" title="Hapus Permanen dari Master Data" onclick="konfirmasiHapusSantri(${s.id}, '${escHtml(s.nama_santri)}')"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                 </div>
+            </td>`;
+        }
+
+        // Kolom Keterangan di sebelah Aksi (untuk catatan santri masuk pertengahan tahun, dll)
+        const ketText = (s.keterangan || '').trim();
+        if (ketText) {
+            bodyHTML += `<td class="col-ket text-center">
+                ${isReadOnly
+                    ? `<span class="inline-block text-[11px] text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 whitespace-normal max-w-[170px] leading-snug">${escHtml(ketText)}</span>`
+                    : `<button type="button" onclick="openEditSantriModal(${s.id}, 'keterangan')" class="text-[11px] text-slate-700 hover:text-blue-700 bg-slate-50 hover:bg-blue-50 px-2 py-0.5 rounded border border-slate-200 whitespace-normal max-w-[170px] leading-snug transition" title="Klik untuk ubah keterangan">${escHtml(ketText)}</button>`
+                }
+            </td>`;
+        } else {
+            bodyHTML += `<td class="col-ket text-center">
+                ${isReadOnly
+                    ? `<span class="text-slate-300 text-xs">-</span>`
+                    : `<button type="button" onclick="openEditSantriModal(${s.id}, 'keterangan')" class="text-[11px] text-slate-400 hover:text-blue-600 italic px-1.5 py-0.5 rounded hover:bg-blue-50 transition whitespace-nowrap" title="Tambah keterangan (misal: masuk pertengahan)">+ ket</button>`
+                }
             </td>`;
         }
         bodyHTML += '</tr>';
@@ -634,6 +654,7 @@ function renderMatriksTable() {
             ${totalTunggakanAll > 0 ? formatRp(totalTunggakanAll) : 'Rp 0 ✓'}
         </td>
         ${!isReadOnly ? '<td class="no-print col-aksi"></td>' : ''}
+        <td class="col-ket"></td>
     </tr>`;
 
     tbody.innerHTML = bodyHTML;
@@ -784,7 +805,7 @@ function tambahSantri() {
 // ============================================================
 // EDIT DATA & KELAS SANTRI
 // ============================================================
-function openEditSantriModal(id) {
+function openEditSantriModal(id, focusField = 'kelas') {
     if (Auth.isReadOnly()) {
         showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN (1234) di header untuk mengubah data.', 'warning');
         return;
@@ -802,10 +823,14 @@ function openEditSantriModal(id) {
     document.getElementById('edit-santri-id').value = s.id;
     document.getElementById('edit-santri-nama').value = s.nama_santri || '';
     document.getElementById('edit-santri-kelas').value = (s.kamar_kelas === 'Kamar Asrama' ? '' : s.kamar_kelas) || '';
+    const ketInput = document.getElementById('edit-santri-keterangan');
+    if (ketInput) ketInput.value = s.keterangan || '';
     openModal('modal-edit-santri');
     setTimeout(() => {
-        const kInput = document.getElementById('edit-santri-kelas');
-        if (kInput) kInput.focus();
+        const targetEl = focusField === 'keterangan'
+            ? document.getElementById('edit-santri-keterangan')
+            : document.getElementById('edit-santri-kelas');
+        if (targetEl) targetEl.focus();
     }, 150);
 }
 window.openEditSantriModal = openEditSantriModal;
@@ -816,6 +841,12 @@ function setQuickKelas(val) {
 }
 window.setQuickKelas = setQuickKelas;
 
+function setQuickKeterangan(val) {
+    const ketInput = document.getElementById('edit-santri-keterangan');
+    if (ketInput) ketInput.value = val;
+}
+window.setQuickKeterangan = setQuickKeterangan;
+
 function simpanEditSantri() {
     if (Auth.isReadOnly()) {
         showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN (1234) di header.', 'warning');
@@ -824,13 +855,14 @@ function simpanEditSantri() {
     const id = parseInt(document.getElementById('edit-santri-id').value);
     const nama = (document.getElementById('edit-santri-nama').value || '').trim();
     const kelas = (document.getElementById('edit-santri-kelas').value || '').trim() || 'Kamar Asrama';
+    const keterangan = (document.getElementById('edit-santri-keterangan')?.value || '').trim();
 
     if (!nama) {
         showToast('Nama santri wajib diisi!', 'warning');
         return;
     }
 
-    Storage.updateSantri(id, { nama_santri: nama, kamar_kelas: kelas }, activePeriodeId);
+    Storage.updateSantri(id, { nama_santri: nama, kamar_kelas: kelas, keterangan }, activePeriodeId);
     closeModal('modal-edit-santri');
     showToast(`Data santri "${nama}" berhasil disimpan & diurutkan otomatis!`, 'success');
 
