@@ -181,6 +181,10 @@ const Auth = {
         const addPjBox = document.getElementById('box-tambah-pinjaman');
         if (addPjBox) addPjBox.style.display = displayStyle;
 
+        // 5a. Form Input Tugas Manual
+        const addTugasBox = document.getElementById('box-tambah-tugas');
+        if (addTugasBox) addTugasBox.style.display = displayStyle;
+
         // 5b. Input Tarif Per Bulan (Mode Pantau tetap bisa ganti bulan, tapi tidak mengubah tarif tersimpan)
         const calcTarifInput = document.getElementById('calc-tarif');
         if (calcTarifInput) {

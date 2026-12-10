@@ -135,7 +135,8 @@ const TAB_TITLES = {
     dashboard: { icon: 'layout-dashboard', text: 'Dashboard Ringkasan Kas' },
     matriks:   { icon: 'grid-3x3',         text: 'Kas Santri Bulanan' },
     bukukas:   { icon: 'book-open',        text: 'Buku Kas Umum' },
-    pinjaman:  { icon: 'hand-coins',       text: 'Pinjaman / Kasbon' }
+    pinjaman:  { icon: 'hand-coins',       text: 'Pinjaman / Kasbon' },
+    tugas:     { icon: 'clipboard-check',  text: 'Tugas & Pengingat Bendahara' }
 };
 
 function switchTab(tab) {
@@ -171,13 +172,14 @@ function switchTab(tab) {
         if (tab === 'matriks')   loadMatriks();
         if (tab === 'bukukas')   loadBukuKas();
         if (tab === 'pinjaman')  loadPinjaman();
+        if (tab === 'tugas')     loadTugas();
     }
 }
 
 function renderCurrentTab() {
     // Pulihkan tab terakhir yang dibuka sebelum refresh (jangan selalu ke dashboard)
     const savedTab = sessionStorage.getItem('ebendahara_active_tab');
-    const validTabs = ['dashboard', 'matriks', 'bukukas', 'pinjaman'];
+    const validTabs = ['dashboard', 'matriks', 'bukukas', 'pinjaman', 'tugas'];
     const targetTab = (savedTab && validTabs.includes(savedTab)) ? savedTab : (currentTab || 'dashboard');
     switchTab(targetTab);
 }
@@ -246,6 +248,8 @@ function loadAllData() {
     if (currentTab === 'matriks')  loadMatriks();
     if (currentTab === 'bukukas')  loadBukuKas();
     if (currentTab === 'pinjaman') loadPinjaman();
+    if (currentTab === 'tugas')    loadTugas();
+    if (typeof refreshTugasBadgesAndNotif === 'function') refreshTugasBadgesAndNotif(false);
 }
 
 // ============================================================
@@ -2272,6 +2276,8 @@ Storage.subscribe(() => {
     else if (currentTab === 'matriks') loadMatriks();
     else if (currentTab === 'bukukas') loadBukuKas();
     else if (currentTab === 'pinjaman') loadPinjaman();
+    else if (currentTab === 'tugas') loadTugas();
+    if (typeof refreshTugasBadgesAndNotif === 'function') refreshTugasBadgesAndNotif(false);
 });
 
 // Alias method global
@@ -2344,6 +2350,486 @@ document.addEventListener('DOMContentLoaded', async () => {
         CloudSync.updateUIStatusBadge();
     }
 
+    // 8. Hitung tugas otomatis/manual & tampilkan jendela notifikasi melayang bila ada hal penting
+    if (typeof refreshTugasBadgesAndNotif === 'function') {
+        refreshTugasBadgesAndNotif(true);
+    }
+
     // Inisialisasi ikon Lucide
     renderIcons();
 });
+
+// ============================================================
+// TUGAS BENDAHARA (OTOMATIS & MANUAL) + NOTIFIKASI MELAYANG
+// ============================================================
+let _lastDaftarTunggakanText = '';
+
+function parsePeriodeEndYear(namaPeriode) {
+    const matches = String(namaPeriode || '').match(/20\d{2}/g);
+    if (!matches || matches.length === 0) return null;
+    return parseInt(matches[matches.length - 1], 10);
+}
+
+function getTugasOtomatisForPeriode(periodeId) {
+    const pid = parseInt(periodeId || activePeriodeId);
+    if (!pid) return [];
+
+    const db = Storage.getData();
+    const periode = (db.periode || []).find(p => p.id === pid) || { nama_periode: 'Periode Aktif', tipe_bulan: 'juli_juni', is_active: 1 };
+    const now = new Date();
+    const curMonth = now.getMonth() + 1;
+    const curYear = now.getFullYear();
+
+    // 1. Tugas Otomatis: Analisa Bulanan (bulan berjalan)
+    const mk = Storage.getMatriksByPeriode(pid);
+    const activeSantri = (mk.data || []).filter(s => s.is_active === 1);
+    const totalAktif = activeSantri.length;
+    let sudahBulanIni = 0;
+    activeSantri.forEach(s => {
+        if (s.status && s.status[curMonth] === 'sudah') sudahBulanIni++;
+    });
+    const sisaBelum = Math.max(0, totalAktif - sudahBulanIni);
+    const tarifBulanIni = Storage.getTarifBulan(pid, curMonth);
+    const kurangRp = sisaBelum * tarifBulanIni;
+
+    const keyBulanan = `auto_bulanan_${pid}_${curYear}_${curMonth}`;
+    const doneBulanan = Storage.getAutoTugasStatus(keyBulanan);
+
+    const tugasBulanan = {
+        key: keyBulanan,
+        tipe: 'bulanan',
+        judul: `Analisa Bulanan — ${getBulanNama(curMonth)} ${curYear}`,
+        deskripsi: totalAktif === 0
+            ? 'Belum ada santri aktif di periode ini.'
+            : `${sudahBulanIni}/${totalAktif} santri sudah lunas (${sisaBelum} belum • kurang ${formatRp(kurangRp)}). Cek kesesuaian uang fisik & catatan.`,
+        badge: sisaBelum > 0 ? 'Bulan Berjalan' : 'Lunas 100%',
+        isUrgent: !doneBulanan,
+        isReady: true,
+        done: doneBulanan,
+        actionLabel: 'Buka Kas Santri',
+        actionFn: `bukaAnalisaBulanan(${curMonth})`
+    };
+
+    // 2. Tugas Otomatis: Rekapan & Pencatatan Buku Kas Tahunan (setiap akhir tahun ajaran)
+    const tipeBulan = periode.tipe_bulan || 'juli_juni';
+    const endMonth = tipeBulan === 'januari_desember' ? 12 : 6;
+    const endMonthName = getBulanNama(endMonth);
+    const endYear = parsePeriodeEndYear(periode.nama_periode);
+    const isAkhirTahun = (periode.is_active === 0)
+        || (endYear && (curYear > endYear || (curYear === endYear && curMonth >= endMonth)))
+        || (!endYear && curMonth === endMonth);
+
+    const bk = Storage.getBukuKas(pid);
+    const pj = Storage.getPinjaman(pid);
+    const keyTahunan = `auto_tahunan_${pid}`;
+    const doneTahunan = Storage.getAutoTugasStatus(keyTahunan);
+
+    const tugasTahunan = {
+        key: keyTahunan,
+        tipe: 'tahunan',
+        judul: `Rekapan & Pencatatan Buku Kas Tahunan (${periode.nama_periode})`,
+        deskripsi: `Debit ${formatRp(bk.total_debit)} • Kredit ${formatRp(bk.total_kredit)} • Saldo Akhir ${formatRp(bk.saldo)}${pj.total_belum_kembali > 0 ? ' • Pinjaman belum kembali ' + formatRp(pj.total_belum_kembali) : ''}. Catat rekap tahunan ke buku & cetak LPJ.`,
+        badge: isAkhirTahun ? `Akhir Tahun (${endMonthName})` : `Terjadwal Akhir Tahun (${endMonthName}${endYear ? ' ' + endYear : ''})`,
+        isUrgent: !doneTahunan && isAkhirTahun,
+        isReady: isAkhirTahun,
+        done: doneTahunan,
+        actionLabel: 'Cetak / Rekap LPJ',
+        actionFn: 'openModalCetakLPJ()'
+    };
+
+    return [tugasBulanan, tugasTahunan];
+}
+
+function loadTugas() {
+    if (!activePeriodeId) return;
+    onTugasKategoriChange(false);
+    updateTugasTunggakanPreview();
+    renderTugasPage();
+}
+
+function onTugasKategoriChange(updateTitle = true) {
+    const katEl = document.getElementById('tg-kategori');
+    const minWrap = document.getElementById('tg-min-bulan-wrap');
+    const judulEl = document.getElementById('tg-judul');
+    if (!katEl) return;
+
+    const isTunggakan = katEl.value === 'tunggakan_buku';
+    if (minWrap) minWrap.style.display = isTunggakan ? '' : 'none';
+
+    if (updateTitle && judulEl) {
+        const minBln = Math.max(1, parseInt(document.getElementById('tg-min-bulan')?.value, 10) || 2);
+        if (isTunggakan && (!judulEl.value.trim() || judulEl.value.startsWith('Catat tunggakan kas'))) {
+            judulEl.value = `Catat tunggakan kas ≥ ${minBln} bulan di buku`;
+        } else if (!isTunggakan && judulEl.value.startsWith('Catat tunggakan kas')) {
+            judulEl.value = '';
+        }
+    }
+    updateTugasTunggakanPreview();
+}
+
+function updateTugasTunggakanPreview() {
+    const previewEl = document.getElementById('tg-tunggakan-preview');
+    const minEl = document.getElementById('tg-min-bulan');
+    const judulEl = document.getElementById('tg-judul');
+    const katEl = document.getElementById('tg-kategori');
+    if (!previewEl || !minEl || !activePeriodeId) return;
+
+    const minBln = Math.max(1, Math.min(12, parseInt(minEl.value, 10) || 1));
+    const list = Storage.getSantriTunggakanByMinBulan(activePeriodeId, minBln);
+    previewEl.textContent = `${list.length} santri`;
+
+    if (katEl && katEl.value === 'tunggakan_buku' && judulEl && (!judulEl.value.trim() || /^Catat tunggakan kas/.test(judulEl.value))) {
+        judulEl.value = `Catat tunggakan kas ≥ ${minBln} bulan di buku`;
+    }
+}
+
+function tambahTugasManual() {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit dengan PIN untuk menambah tugas.', 'warning');
+        return;
+    }
+    const kat = document.getElementById('tg-kategori')?.value || 'tunggakan_buku';
+    const minBln = parseInt(document.getElementById('tg-min-bulan')?.value, 10) || 2;
+    let judul = (document.getElementById('tg-judul')?.value || '').trim();
+    const prioritas = document.getElementById('tg-prioritas')?.value || 'penting';
+    const tenggat = document.getElementById('tg-tenggat')?.value || '';
+    const catatan = (document.getElementById('tg-catatan')?.value || '').trim();
+
+    if (!judul) {
+        if (kat === 'tunggakan_buku') {
+            judul = `Catat tunggakan kas ≥ ${minBln} bulan di buku`;
+        } else {
+            showToast('Judul tugas wajib diisi!', 'warning');
+            return;
+        }
+    }
+
+    Storage.addTugasManual({
+        periode_id: activePeriodeId,
+        judul,
+        kategori: kat,
+        min_bulan_tunggakan: minBln,
+        catatan,
+        prioritas,
+        tenggat
+    });
+
+    if (document.getElementById('tg-judul')) document.getElementById('tg-judul').value = '';
+    if (document.getElementById('tg-catatan')) document.getElementById('tg-catatan').value = '';
+    if (document.getElementById('tg-tenggat')) document.getElementById('tg-tenggat').value = '';
+
+    showToast('Tugas baru berhasil ditambahkan!', 'success');
+    renderTugasPage();
+    refreshTugasBadgesAndNotif(false);
+}
+
+function toggleTugasManualUI(id) {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit untuk mengubah status tugas.', 'warning');
+        return;
+    }
+    const updated = Storage.toggleTugasManual(id);
+    showToast(updated.is_done ? 'Tugas ditandai selesai!' : 'Tugas dibuka kembali.', updated.is_done ? 'success' : 'info');
+    renderTugasPage();
+    refreshTugasBadgesAndNotif(false);
+}
+
+function hapusTugasManualUI(id) {
+    if (Auth.isReadOnly()) {
+        showToast('Akses ditolak!', 'warning');
+        return;
+    }
+    Storage.deleteTugasManual(id);
+    showToast('Tugas berhasil dihapus.', 'success');
+    renderTugasPage();
+    refreshTugasBadgesAndNotif(false);
+}
+
+function toggleAutoTugasUI(key) {
+    if (Auth.isReadOnly()) {
+        showToast('Kunci Tampilan aktif! Buka Mode Edit untuk menandai tugas selesai.', 'warning');
+        return;
+    }
+    const isNowDone = Storage.toggleAutoTugas(key);
+    showToast(isNowDone ? 'Tugas otomatis ditandai selesai!' : 'Tugas otomatis diaktifkan kembali.', isNowDone ? 'success' : 'info');
+    renderTugasPage();
+    refreshTugasBadgesAndNotif(false);
+}
+
+function bukaAnalisaBulanan(bulan) {
+    switchTab('matriks');
+    const sel = document.getElementById('calc-bulan');
+    if (sel) {
+        sel.value = bulan;
+        onCalcBulanChange();
+    }
+}
+
+function renderTugasPage() {
+    const autoContainer = document.getElementById('tugas-otomatis-list');
+    const manualContainer = document.getElementById('tugas-manual-list');
+    const manualCountEl = document.getElementById('tugas-manual-count');
+    if (!autoContainer || !manualContainer || !activePeriodeId) return;
+
+    const isReadOnly = Auth.isReadOnly();
+    const autoList = getTugasOtomatisForPeriode(activePeriodeId);
+    const manualList = Storage.getTugasList(activePeriodeId);
+
+    // 1. Render Tugas Otomatis
+    autoContainer.innerHTML = autoList.map(item => {
+        const cardBorder = item.done
+            ? 'border-emerald-200 bg-emerald-50/40'
+            : (item.isUrgent ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-slate-50/60');
+        const badgeCls = item.done
+            ? 'bg-emerald-100 text-emerald-700'
+            : (item.isUrgent ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700');
+
+        return `<div class="rounded-xl p-3 border ${cardBorder} transition">
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+                <div class="min-w-0">
+                    <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeCls} mb-1">
+                        ${item.done ? '✓ Selesai' : escHtml(item.badge)}
+                    </span>
+                    <p class="text-xs sm:text-sm font-bold ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escHtml(item.judul)}</p>
+                </div>
+                ${!isReadOnly ? `
+                <button type="button" onclick="toggleAutoTugasUI('${escHtml(item.key)}')"
+                    class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${item.done
+                        ? 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'}">
+                    ${item.done ? 'Buka Lagi' : '✓ Tandai Selesai'}
+                </button>` : ''}
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed mb-2">${escHtml(item.deskripsi)}</p>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="${item.actionFn}"
+                    class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
+                    ${escHtml(item.actionLabel)} →
+                </button>
+            </div>
+        </div>`;
+    }).join('');
+
+    // 2. Render Tugas Manual
+    const pendingManual = manualList.filter(t => !t.is_done).length;
+    if (manualCountEl) manualCountEl.textContent = `${pendingManual} aktif / ${manualList.length} total`;
+
+    if (manualList.length === 0) {
+        manualContainer.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+            Belum ada tugas manual. Gunakan form di atas untuk membuat tugas pencatatan tunggakan di buku atau pengingat lainnya.
+        </div>`;
+    } else {
+        manualContainer.innerHTML = manualList.map(t => {
+            const isTunggakan = t.kategori === 'tunggakan_buku';
+            const tunggakanSantri = isTunggakan
+                ? Storage.getSantriTunggakanByMinBulan(activePeriodeId, t.min_bulan_tunggakan || 1)
+                : [];
+            const totalRpTunggakan = tunggakanSantri.reduce((sum, x) => sum + x.total_tunggakan, 0);
+
+            const borderCls = t.is_done
+                ? 'border-emerald-200 bg-emerald-50/30 opacity-80'
+                : (t.prioritas === 'penting' ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-white');
+
+            return `<div class="rounded-xl p-3 border ${borderCls}">
+                <div class="flex items-start justify-between gap-2 mb-1">
+                    <div class="flex items-start gap-2 min-w-0">
+                        ${!isReadOnly ? `
+                        <input type="checkbox" ${t.is_done ? 'checked' : ''} onchange="toggleTugasManualUI(${t.id})"
+                            class="mt-0.5 w-4 h-4 rounded text-emerald-600 cursor-pointer shrink-0">` : ''}
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                                ${t.prioritas === 'penting' && !t.is_done ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">Penting</span>` : ''}
+                                ${isTunggakan ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">Min. ${t.min_bulan_tunggakan || 1} Bln</span>` : ''}
+                                ${t.tenggat ? `<span class="text-[10px] text-slate-500">Tenggat: ${formatTanggalShort(t.tenggat)}</span>` : ''}
+                            </div>
+                            <p class="text-xs sm:text-sm font-bold ${t.is_done ? 'line-through text-slate-400' : 'text-slate-800'}">${escHtml(t.judul)}</p>
+                            ${t.catatan ? `<p class="text-[11px] text-slate-500 mt-0.5">${escHtml(t.catatan)}</p>` : ''}
+                        </div>
+                    </div>
+                    ${!isReadOnly ? `
+                    <button type="button" onclick="hapusTugasManualUI(${t.id})" class="btn-danger p-1 shrink-0" title="Hapus Tugas">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>` : ''}
+                </div>
+                ${isTunggakan ? `
+                <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[11px] font-semibold text-rose-600">
+                        ${tunggakanSantri.length} santri menunggak ≥ ${t.min_bulan_tunggakan || 1} bln (${formatRp(totalRpTunggakan)})
+                    </span>
+                    <button type="button" onclick="openModalDaftarTunggakan(${t.min_bulan_tunggakan || 1}, '${escHtml(t.judul)}')"
+                        class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+                        Lihat Daftar Santri →
+                    </button>
+                </div>` : ''}
+            </div>`;
+        }).join('');
+    }
+    renderIcons();
+}
+
+function openModalDaftarTunggakan(minBulan, judul) {
+    const list = Storage.getSantriTunggakanByMinBulan(activePeriodeId, minBulan);
+    const totalRp = list.reduce((s, x) => s + x.total_tunggakan, 0);
+
+    document.getElementById('mdt-title').textContent = `Daftar Tunggakan ≥ ${minBulan} Bulan`;
+    document.getElementById('mdt-subtitle').textContent = `${judul || 'Pencatatan Tunggakan'} — Ditemukan ${list.length} santri aktif dengan total tunggakan ${formatRp(totalRp)}.`;
+
+    const tbody = document.getElementById('mdt-tbody');
+    if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-emerald-600 font-semibold">Alhamdulillah, tidak ada santri yang menunggak ≥ ${minBulan} bulan.</td></tr>`;
+        _lastDaftarTunggakanText = '';
+    } else {
+        tbody.innerHTML = list.map((s, idx) => `
+            <tr class="hover:bg-slate-50">
+                <td class="p-2 text-center text-slate-400">${idx + 1}</td>
+                <td class="p-2 font-semibold text-slate-800">${escHtml(s.nama_santri)}</td>
+                <td class="p-2 text-slate-500">${escHtml(s.kamar_kelas)}</td>
+                <td class="p-2 text-center font-bold text-rose-600">${s.bulan_belum} bln</td>
+                <td class="p-2 text-right font-bold text-slate-800">${formatRp(s.total_tunggakan)}</td>
+            </tr>
+        `).join('');
+
+        _lastDaftarTunggakanText = `DAFTAR TUNGGAKAN KAS >= ${minBulan} BULAN (${list.length} Santri | Total ${formatRp(totalRp)})\n`
+            + list.map((s, i) => `${i + 1}. ${s.nama_santri} (${s.kamar_kelas}) - ${s.bulan_belum} bln - ${formatRp(s.total_tunggakan)}`).join('\n');
+    }
+
+    openModal('modal-daftar-tunggakan');
+    renderIcons();
+}
+
+async function salinDaftarTunggakan() {
+    if (!_lastDaftarTunggakanText) {
+        showToast('Tidak ada daftar tunggakan untuk disalin.', 'info');
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(_lastDaftarTunggakanText);
+        showToast('Daftar tunggakan disalin! Siap ditempel atau dicatat ke buku.', 'success');
+    } catch (e) {
+        showToast('Gagal menyalin otomatis. Silakan catat langsung dari tabel.', 'warning');
+    }
+}
+
+function refreshTugasBadgesAndNotif(autoOpenIfImportant = false) {
+    if (!activePeriodeId) return;
+
+    const autoList = getTugasOtomatisForPeriode(activePeriodeId);
+    const manualList = Storage.getTugasList(activePeriodeId);
+    const pj = Storage.getPinjaman(activePeriodeId);
+
+    const autoUrgent = autoList.filter(a => a.isUrgent && !a.done);
+    const manualPending = manualList.filter(t => !t.is_done);
+    const totalPendingTasks = autoUrgent.length + manualPending.length;
+
+    // Update badge di tab Desktop & Mobile
+    const navBadge = document.getElementById('nav-tugas-badge');
+    const mobBadge = document.getElementById('mobile-tugas-badge');
+    [navBadge, mobBadge].forEach(el => {
+        if (!el) return;
+        if (totalPendingTasks > 0) {
+            el.textContent = totalPendingTasks;
+            el.classList.remove('hidden');
+        } else {
+            el.classList.add('hidden');
+        }
+    });
+
+    // Kumpulkan item penting untuk Jendela Notifikasi Melayang
+    const notifItems = [];
+    manualPending.filter(t => t.prioritas === 'penting').forEach(t => {
+        const extra = t.kategori === 'tunggakan_buku'
+            ? ` (${Storage.getSantriTunggakanByMinBulan(activePeriodeId, t.min_bulan_tunggakan || 1).length} santri)`
+            : '';
+        notifItems.push({
+            tag: 'Tugas Penting',
+            tagCls: 'bg-rose-100 text-rose-700',
+            title: t.judul + extra,
+            desc: t.catatan || 'Segera selesaikan / catat di buku kas.',
+            onClick: 'openTugasFromNotif()'
+        });
+    });
+
+    autoUrgent.forEach(a => {
+        notifItems.push({
+            tag: a.tipe === 'tahunan' ? 'Akhir Tahun Ajaran' : 'Analisa Bulanan',
+            tagCls: a.tipe === 'tahunan' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-800',
+            title: a.judul,
+            desc: a.deskripsi,
+            onClick: 'openTugasFromNotif()'
+        });
+    });
+
+    if (pj.total_belum_kembali > 0) {
+        const jmlPinjam = (pj.data || []).filter(p => p.total_kembali < p.total_ambil).length;
+        notifItems.push({
+            tag: 'Info Pinjaman',
+            tagCls: 'bg-blue-100 text-blue-700',
+            title: `${jmlPinjam} pinjaman belum lunas (${formatRp(pj.total_belum_kembali)})`,
+            desc: 'Pantau pengembalian di tab Pinjaman.',
+            onClick: "minimizeFloatingNotif(); switchTab('pinjaman')"
+        });
+    }
+
+    const fabBadge = document.getElementById('floating-notif-badge');
+    const subEl = document.getElementById('floating-notif-sub');
+    const bodyEl = document.getElementById('floating-notif-body');
+    const panelEl = document.getElementById('floating-notif-panel');
+
+    if (fabBadge) {
+        if (notifItems.length > 0) {
+            fabBadge.textContent = notifItems.length;
+            fabBadge.classList.remove('hidden');
+        } else {
+            fabBadge.classList.add('hidden');
+        }
+    }
+    if (subEl) {
+        subEl.textContent = notifItems.length > 0
+            ? `${notifItems.length} pengingat penting aktif`
+            : 'Semua beres, tidak ada pengingat mendesak';
+    }
+    if (bodyEl) {
+        if (notifItems.length === 0) {
+            bodyEl.innerHTML = `<div class="text-center py-4 text-xs text-slate-400">Semua tugas penting &amp; analisa sudah beres 🎉</div>`;
+        } else {
+            bodyEl.innerHTML = notifItems.slice(0, 5).map(n => `
+                <button type="button" onclick="${n.onClick}"
+                    class="w-full text-left bg-white hover:bg-blue-50/70 border border-slate-200 rounded-lg p-2.5 transition block shadow-sm">
+                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded ${n.tagCls} mb-1">${escHtml(n.tag)}</span>
+                    <p class="text-xs font-bold text-slate-800 leading-snug">${escHtml(n.title)}</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 line-clamp-2">${escHtml(n.desc)}</p>
+                </button>
+            `).join('');
+        }
+    }
+
+    if (autoOpenIfImportant && panelEl && notifItems.length > 0) {
+        const isMinimized = sessionStorage.getItem('ebendahara_notif_minimized') === '1';
+        if (!isMinimized) {
+            panelEl.classList.remove('hidden');
+        }
+    }
+    renderIcons();
+}
+
+function toggleFloatingNotif() {
+    const panel = document.getElementById('floating-notif-panel');
+    if (!panel) return;
+    const willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    try {
+        sessionStorage.setItem('ebendahara_notif_minimized', willOpen ? '0' : '1');
+    } catch (e) {}
+    if (willOpen) renderIcons();
+}
+
+function minimizeFloatingNotif() {
+    const panel = document.getElementById('floating-notif-panel');
+    if (panel) panel.classList.add('hidden');
+    try { sessionStorage.setItem('ebendahara_notif_minimized', '1'); } catch (e) {}
+}
+
+function openTugasFromNotif() {
+    minimizeFloatingNotif();
+    switchTab('tugas');
+}

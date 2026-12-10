@@ -18,12 +18,12 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=5.1_keterangan_santri">
+    <link rel="stylesheet" href="assets/css/style.css?v=5.2_tugas_notif">
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=5.1_keterangan_santri"></script>
-    <script src="assets/js/storage.js?v=5.1_keterangan_santri"></script>
-    <script src="assets/js/auth.js?v=5.1_keterangan_santri"></script>
+    <script src="assets/js/cloud-sync.js?v=5.2_tugas_notif"></script>
+    <script src="assets/js/storage.js?v=5.2_tugas_notif"></script>
+    <script src="assets/js/auth.js?v=5.2_tugas_notif"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -73,6 +73,12 @@
                     data-tab="pinjaman" onclick="switchTab('pinjaman')">
                     <i data-lucide="hand-coins" class="w-4 h-4"></i>
                     <span class="hidden md:inline">Pinjaman</span>
+                </button>
+                <button class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 relative"
+                    data-tab="tugas" onclick="switchTab('tugas')">
+                    <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Tugas</span>
+                    <span id="nav-tugas-badge" class="hidden px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white leading-tight">0</span>
                 </button>
             </nav>
 
@@ -577,6 +583,95 @@
             <!-- Kartu Pinjaman (Khusus Tampilan HP) -->
             <div id="pinjaman-cards" class="sm:hidden space-y-2">
                 <p class="text-center text-slate-400 text-xs py-6">Memuat data pinjaman...</p>
+            </div>
+        </section>
+
+        <!-- ========== TAB: TUGAS BENDAHARA ========== -->
+        <section id="tab-tugas" class="tab-content hidden">
+            <!-- Form Tambah Tugas Manual -->
+            <div id="box-tambah-tugas" class="bg-white rounded-xl p-3 sm:p-4 border border-slate-200 shadow-sm mb-4">
+                <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2 mb-2.5 sm:mb-3">
+                    <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600"></i>
+                    </span>
+                    Tambah Tugas Manual Bendahara
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 items-end">
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Jenis Tugas</label>
+                        <select id="tg-kategori" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white" onchange="onTugasKategoriChange()">
+                            <option value="tunggakan_buku">Catat Tunggakan di Buku</option>
+                            <option value="umum">Tugas Umum / Lainnya</option>
+                        </select>
+                    </div>
+                    <div id="tg-min-bulan-wrap" class="col-span-2 sm:col-span-1">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Min. Bulan Belum Bayar</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="tg-min-bulan" inputmode="numeric" min="1" max="12" value="2"
+                                class="quick-input text-sm w-20 bg-slate-50/70 focus:bg-white text-center font-bold"
+                                oninput="updateTugasTunggakanPreview()">
+                            <span id="tg-tunggakan-preview" class="text-[11px] text-rose-600 font-semibold leading-tight">0 santri</span>
+                        </div>
+                    </div>
+                    <div class="col-span-2 sm:col-span-2">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Judul Tugas</label>
+                        <input type="text" id="tg-judul" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
+                            placeholder="Contoh: Catat tunggakan kas ≥ 2 bulan di buku">
+                    </div>
+                    <div class="col-span-1">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Prioritas</label>
+                        <select id="tg-prioritas" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
+                            <option value="penting">Penting (Notif)</option>
+                            <option value="normal">Normal</option>
+                        </select>
+                    </div>
+                    <div class="col-span-1">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Tenggat (Opsional)</label>
+                        <input type="date" id="tg-tenggat" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white">
+                    </div>
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="text-[11px] sm:text-xs font-semibold text-slate-600 block mb-0.5 sm:mb-1">Catatan (Opsional)</label>
+                        <input type="text" id="tg-catatan" class="quick-input text-sm w-full bg-slate-50/70 focus:bg-white"
+                            placeholder="Catatan tambahan...">
+                    </div>
+                    <button class="btn-primary bg-indigo-600 hover:bg-indigo-700 col-span-2 sm:col-span-1 justify-center py-2 text-xs sm:text-sm rounded-lg shadow-sm" onclick="tambahTugasManual()">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Tugas
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2 Kolom: Tugas Otomatis & Tugas Manual -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Tugas Otomatis -->
+                <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600"></i>
+                            </span>
+                            Tugas Otomatis (Bulanan &amp; Akhir Tahun Ajaran)
+                        </h3>
+                    </div>
+                    <div id="tugas-otomatis-list" class="space-y-2.5">
+                        <p class="text-xs text-slate-400">Memuat tugas otomatis...</p>
+                    </div>
+                </div>
+
+                <!-- Tugas Manual -->
+                <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
+                                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            </span>
+                            Daftar Tugas Manual &amp; Catat Tunggakan
+                        </h3>
+                        <span id="tugas-manual-count" class="text-[11px] font-semibold text-slate-500">0 aktif</span>
+                    </div>
+                    <div id="tugas-manual-list" class="space-y-2.5">
+                        <p class="text-xs text-slate-400">Belum ada tugas manual.</p>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -1367,6 +1462,46 @@
 
 
         <!-- ============================================================ -->
+        <!-- MODAL: Daftar Santri Menunggak (Untuk Dicatat di Buku)       -->
+        <!-- ============================================================ -->
+        <div id="modal-daftar-tunggakan" class="modal-overlay"
+            onclick="if(event.target===this)closeModal('modal-daftar-tunggakan')">
+            <div class="modal-box max-w-2xl max-h-[90vh] flex flex-col">
+                <div class="flex items-center justify-between mb-2 shrink-0">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="notebook-pen" class="w-5 h-5 text-rose-600"></i>
+                        <span id="mdt-title">Daftar Tunggakan Santri</span>
+                    </h3>
+                    <button class="text-slate-400 hover:text-slate-600" onclick="closeModal('modal-daftar-tunggakan')">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p id="mdt-subtitle" class="text-xs text-slate-500 mb-3 shrink-0"></p>
+                <div class="border border-slate-200 rounded-xl overflow-y-auto flex-1 min-h-[180px] max-h-80 mb-3 bg-white">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold sticky top-0 border-b border-slate-200">
+                            <tr>
+                                <th class="p-2 w-9 text-center">No</th>
+                                <th class="p-2">Nama Santri</th>
+                                <th class="p-2">Kelas</th>
+                                <th class="p-2 text-center">Belum</th>
+                                <th class="p-2 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mdt-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 shrink-0 flex-wrap">
+                    <button type="button" onclick="salinDaftarTunggakan()"
+                        class="btn-primary bg-blue-600 hover:bg-blue-700 text-xs">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Teks untuk Catatan
+                    </button>
+                    <button type="button" class="btn-secondary text-xs" onclick="closeModal('modal-daftar-tunggakan')">Tutup</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
         <!-- MODAL: Cetak LPJ (Pratinjau Cetak)                            -->
         <!-- ============================================================ -->
         <div id="modal-cetak" class="modal-overlay print-target"
@@ -1392,6 +1527,41 @@
             </div>
         </div>
 
+        <!-- Jendela Notifikasi Melayang (Tugas & Info Penting) -->
+        <div id="floating-notif-widget" class="no-print">
+            <div id="floating-notif-panel" class="floating-notif-panel hidden">
+                <div class="floating-notif-header">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+                            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-white"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white leading-tight truncate">Notifikasi Tugas &amp; Info Penting</p>
+                            <p id="floating-notif-sub" class="text-[10px] text-blue-100 leading-tight">0 perlu perhatian</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="minimizeFloatingNotif()" class="p-1 rounded-lg hover:bg-white/20 text-white transition shrink-0" title="Perkecil jendela notifikasi">
+                        <i data-lucide="minus" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div id="floating-notif-body" class="p-2.5 space-y-2 max-h-64 overflow-y-auto bg-slate-50/60">
+                    <!-- Diisi JS -->
+                </div>
+                <div class="px-3 py-2 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button type="button" onclick="openTugasFromNotif()" class="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Buka Semua Tugas
+                    </button>
+                    <button type="button" onclick="minimizeFloatingNotif()" class="text-[11px] text-slate-400 hover:text-slate-600">Tutup</button>
+                </div>
+            </div>
+
+            <button type="button" id="floating-notif-fab" onclick="toggleFloatingNotif()"
+                class="floating-notif-fab" title="Lihat Notifikasi Tugas & Info Penting">
+                <i data-lucide="bell" class="w-5 h-5"></i>
+                <span id="floating-notif-badge" class="floating-notif-badge hidden">0</span>
+            </button>
+        </div>
+
         <!-- Mobile Bottom Navigation (Khusus Tampilan HP) -->
         <nav id="mobile-bottom-nav" class="mobile-bottom-nav sm:hidden">
             <button class="mobile-tab-btn tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
@@ -1410,10 +1580,15 @@
                 <i data-lucide="hand-coins" class="w-5 h-5"></i>
                 <span>Pinjaman</span>
             </button>
+            <button class="mobile-tab-btn tab-btn relative" data-tab="tugas" onclick="switchTab('tugas')">
+                <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                <span>Tugas</span>
+                <span id="mobile-tugas-badge" class="hidden absolute top-0.5 right-2 px-1 min-w-[15px] h-[15px] text-[9px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">0</span>
+            </button>
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=5.1_keterangan_santri"></script>
+        <script src="assets/js/app.js?v=5.2_tugas_notif"></script>
 </body>
 
 </html>

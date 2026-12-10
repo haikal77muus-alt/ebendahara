@@ -34,6 +34,8 @@ const DEFAULT_SEED_DATA = {
     matriks_kas_bulanan: [],
     buku_kas: [],
     pinjaman: [],
+    tugas_list: [],
+    tugas_auto_done: {},
     lastSavedAt: null
 };
 
@@ -343,11 +345,16 @@ const Storage = {
         // Migrasi & Validasi aman (memperbaiki tanpa menghapus data pengguna yang valid)
         let needsSave = false;
 
-        // Pastikan seluruh array utama selalu ada
+        // Pastikan seluruh array & map utama selalu ada
         if (!Array.isArray(data.buku_kas)) { data.buku_kas = []; needsSave = true; }
         if (!Array.isArray(data.pinjaman)) { data.pinjaman = []; needsSave = true; }
         if (!Array.isArray(data.matriks_kas_bulanan)) { data.matriks_kas_bulanan = []; needsSave = true; }
         if (!Array.isArray(data.master_santri)) { data.master_santri = []; needsSave = true; }
+        if (!Array.isArray(data.tugas_list)) { data.tugas_list = []; needsSave = true; }
+        if (!data.tugas_auto_done || typeof data.tugas_auto_done !== 'object' || Array.isArray(data.tugas_auto_done)) {
+            data.tugas_auto_done = {};
+            needsSave = true;
+        }
 
         // PENGAMAN PIN KEAMANAN: Pastikan settings.edit_pin selalu tersedia (default '1234')
         if (!data.settings || typeof data.settings.edit_pin !== 'string' || !data.settings.edit_pin.trim()) {
@@ -1471,6 +1478,126 @@ const Storage = {
 
     setLocked(locked) {
         return this.setLockState(locked);
+    },
+
+    // ========================================================
+    // TUGAS BENDAHARA (MANUAL & OTOMATIS)
+    // ========================================================
+    getTugasList(periodeId) {
+        const db = this.getData();
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const list = (db.tugas_list || []).filter(t => !t.periode_id || parseInt(t.periode_id, 10) === pid);
+        return list.sort((a, b) => {
+            if (!!a.is_done !== !!b.is_done) return a.is_done ? 1 : -1;
+            const pa = a.prioritas === 'penting' ? 0 : 1;
+            const pb = b.prioritas === 'penting' ? 0 : 1;
+            if (pa !== pb) return pa - pb;
+            return (b.id || 0) - (a.id || 0);
+        });
+    },
+
+    addTugasManual({ periode_id, judul, kategori, min_bulan_tunggakan, catatan, prioritas, tenggat }) {
+        const db = this.getData();
+        if (!Array.isArray(db.tugas_list)) db.tugas_list = [];
+        const newId = this.getNextId(db.tugas_list);
+        const pid = parseInt(periode_id || (this.getActivePeriode() || {}).id);
+        const minBln = Math.max(1, Math.min(12, parseInt(min_bulan_tunggakan, 10) || 1));
+
+        const newItem = {
+            id: newId,
+            periode_id: pid,
+            judul: (judul || '').trim(),
+            kategori: kategori || 'tunggakan_buku',
+            min_bulan_tunggakan: minBln,
+            catatan: (catatan || '').trim(),
+            prioritas: prioritas === 'penting' ? 'penting' : 'normal',
+            tenggat: tenggat || null,
+            is_done: false,
+            done_at: null,
+            created_at: new Date().toISOString()
+        };
+        db.tugas_list.push(newItem);
+        this.saveData(db);
+        return newItem;
+    },
+
+    toggleTugasManual(id) {
+        const db = this.getData();
+        const targetId = parseInt(id, 10);
+        const item = (db.tugas_list || []).find(t => t.id === targetId);
+        if (!item) throw new Error('Tugas tidak ditemukan!');
+        item.is_done = !item.is_done;
+        item.done_at = item.is_done ? new Date().toISOString() : null;
+        this.saveData(db);
+        return item;
+    },
+
+    deleteTugasManual(id) {
+        const db = this.getData();
+        const targetId = parseInt(id, 10);
+        const item = (db.tugas_list || []).find(t => t.id === targetId);
+        if (!item) throw new Error('Tugas tidak ditemukan!');
+        db.tugas_list = db.tugas_list.filter(t => t.id !== targetId);
+        this.saveData(db);
+        return item;
+    },
+
+    getAutoTugasStatus(key) {
+        const db = this.getData();
+        const map = db.tugas_auto_done || {};
+        return !!(map[key] && map[key].done);
+    },
+
+    toggleAutoTugas(key, forceDone) {
+        const db = this.getData();
+        if (!db.tugas_auto_done || typeof db.tugas_auto_done !== 'object' || Array.isArray(db.tugas_auto_done)) {
+            db.tugas_auto_done = {};
+        }
+        const cur = !!(db.tugas_auto_done[key] && db.tugas_auto_done[key].done);
+        const next = (typeof forceDone === 'boolean') ? forceDone : !cur;
+        db.tugas_auto_done[key] = {
+            done: next,
+            done_at: next ? new Date().toISOString() : null
+        };
+        this.saveData(db);
+        return next;
+    },
+
+    getSantriTunggakanByMinBulan(periodeId, minBulan = 1) {
+        const pid = parseInt(periodeId || (this.getActivePeriode() || {}).id);
+        const mk = this.getMatriksByPeriode(pid);
+        const tarifMap = this.getAllTarifBulan(pid);
+        const bulanOrder = mk.tipe_bulan === 'juli_juni'
+            ? [7,8,9,10,11,12,1,2,3,4,5,6]
+            : [1,2,3,4,5,6,7,8,9,10,11,12];
+        const minReq = Math.max(1, parseInt(minBulan, 10) || 1);
+
+        const hasil = [];
+        (mk.data || []).forEach(s => {
+            if (s.is_active !== 1) return;
+            let blnBelum = 0;
+            let totalRp = 0;
+            const daftarBulan = [];
+            bulanOrder.forEach(b => {
+                const st = (s.status && s.status[b]) ? s.status[b] : 'kosong';
+                if (st !== 'sudah') {
+                    blnBelum++;
+                    totalRp += (tarifMap[b] !== undefined ? tarifMap[b] : DEFAULT_TARIF_KAS);
+                    daftarBulan.push(b);
+                }
+            });
+            if (blnBelum >= minReq) {
+                hasil.push({
+                    id: s.id,
+                    nama_santri: s.nama_santri,
+                    kamar_kelas: s.kamar_kelas || 'Kamar Asrama',
+                    bulan_belum: blnBelum,
+                    total_tunggakan: totalRp,
+                    daftar_bulan: daftarBulan
+                });
+            }
+        });
+        return hasil;
     },
 
     // ========================================================

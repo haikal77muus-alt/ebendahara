@@ -47,6 +47,10 @@ function sanitizeCloudData(data) {
     data.pinjaman = ensureArray(data.pinjaman);
     data.matriks_kas_bulanan = ensureArray(data.matriks_kas_bulanan);
     data.master_santri = ensureArray(data.master_santri);
+    data.tugas_list = ensureArray(data.tugas_list);
+    if (!data.tugas_auto_done || typeof data.tugas_auto_done !== 'object' || Array.isArray(data.tugas_auto_done)) {
+        data.tugas_auto_done = {};
+    }
     data.periode = ensureArray(data.periode);
     data.periode.forEach(p => {
         if (p && typeof p === 'object') {
