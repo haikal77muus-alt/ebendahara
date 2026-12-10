@@ -2395,19 +2395,38 @@ function getTugasOtomatisForPeriode(periodeId) {
     const keyBulanan = `auto_bulanan_${pid}_${curYear}_${curMonth}`;
     const doneBulanan = Storage.getAutoTugasStatus(keyBulanan);
 
+    const bk = Storage.getBukuKas(pid);
+    const pj = Storage.getPinjaman(pid);
+    const monthPrefix = `${curYear}-${String(curMonth).padStart(2, '0')}`;
+    let bkBulanCount = 0;
+    let bkBulanDebit = 0;
+    let bkBulanKredit = 0;
+    (bk.data || []).forEach(r => {
+        if (r.tanggal && String(r.tanggal).startsWith(monthPrefix)) {
+            bkBulanCount++;
+            bkBulanDebit += (parseFloat(r.debit) || 0);
+            bkBulanKredit += (parseFloat(r.kredit) || 0);
+        }
+    });
+
+    const ketKasSantri = totalAktif === 0
+        ? 'Kas Santri: Belum ada santri aktif.'
+        : `Kas Santri: ${sudahBulanIni}/${totalAktif} lunas (${sisaBelum} belum • kurang ${formatRp(kurangRp)}).`;
+    const ketBukuKas = `Buku Kas ${getBulanNama(curMonth)}: ${bkBulanCount} transaksi (Masuk ${formatRp(bkBulanDebit)} • Keluar ${formatRp(bkBulanKredit)} • Saldo saat ini ${formatRp(bk.saldo)}).`;
+
     const tugasBulanan = {
         key: keyBulanan,
         tipe: 'bulanan',
         judul: `Analisa Bulanan — ${getBulanNama(curMonth)} ${curYear}`,
-        deskripsi: totalAktif === 0
-            ? 'Belum ada santri aktif di periode ini.'
-            : `${sudahBulanIni}/${totalAktif} santri sudah lunas (${sisaBelum} belum • kurang ${formatRp(kurangRp)}). Cek kesesuaian uang fisik & catatan.`,
-        badge: sisaBelum > 0 ? 'Bulan Berjalan' : 'Lunas 100%',
+        deskripsi: `${ketKasSantri} ${ketBukuKas}`,
+        badge: sisaBelum > 0 ? 'Bulan Berjalan' : 'Kas Lunas 100%',
         isUrgent: !doneBulanan,
         isReady: true,
         done: doneBulanan,
-        actionLabel: 'Buka Kas Santri',
-        actionFn: `bukaAnalisaBulanan(${curMonth})`
+        actions: [
+            { label: 'Buka Kas Santri', fn: `bukaAnalisaBulanan(${curMonth})` },
+            { label: 'Buka Buku Kas', fn: `switchTab('bukukas')` }
+        ]
     };
 
     // 2. Tugas Otomatis: Rekapan & Pencatatan Buku Kas Tahunan (setiap akhir tahun ajaran)
@@ -2419,8 +2438,6 @@ function getTugasOtomatisForPeriode(periodeId) {
         || (endYear && (curYear > endYear || (curYear === endYear && curMonth >= endMonth)))
         || (!endYear && curMonth === endMonth);
 
-    const bk = Storage.getBukuKas(pid);
-    const pj = Storage.getPinjaman(pid);
     const keyTahunan = `auto_tahunan_${pid}`;
     const doneTahunan = Storage.getAutoTugasStatus(keyTahunan);
 
@@ -2433,8 +2450,10 @@ function getTugasOtomatisForPeriode(periodeId) {
         isUrgent: !doneTahunan && isAkhirTahun,
         isReady: isAkhirTahun,
         done: doneTahunan,
-        actionLabel: 'Cetak / Rekap LPJ',
-        actionFn: 'openModalCetakLPJ()'
+        actions: [
+            { label: 'Cetak / Rekap LPJ', fn: 'openModalCetakLPJ()' },
+            { label: 'Buka Buku Kas', fn: `switchTab('bukukas')` }
+        ]
     };
 
     return [tugasBulanan, tugasTahunan];
@@ -2602,10 +2621,11 @@ function renderTugasPage() {
             </div>
             <p class="text-[11px] text-slate-600 leading-relaxed mb-2">${escHtml(item.deskripsi)}</p>
             <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="${item.actionFn}"
+                ${(item.actions || []).map(act => `
+                <button type="button" onclick="${act.fn}"
                     class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
-                    ${escHtml(item.actionLabel)} →
-                </button>
+                    ${escHtml(act.label)} →
+                </button>`).join('')}
             </div>
         </div>`;
     }).join('');
