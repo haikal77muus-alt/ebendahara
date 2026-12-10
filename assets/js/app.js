@@ -2355,9 +2355,57 @@ document.addEventListener('DOMContentLoaded', async () => {
         refreshTugasBadgesAndNotif(true);
     }
 
+    // 9. Sinkronkan ikon tema (Mode Malam / Terang)
+    if (typeof applyTheme === 'function') {
+        applyTheme(getCurrentTheme(), false);
+    }
+
     // Inisialisasi ikon Lucide
     renderIcons();
 });
+
+// ============================================================
+// MODE MALAM / MODE TERANG (DARK / LIGHT THEME)
+// ============================================================
+const THEME_STORAGE_KEY = 'ebendahara_theme';
+
+function getCurrentTheme() {
+    try {
+        return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch (e) {
+        return 'light';
+    }
+}
+
+function applyTheme(theme, showFeedback = false) {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark-mode', isDark);
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
+    } catch (e) {}
+
+    const btn = document.getElementById('btn-toggle-theme');
+    const icon = document.getElementById('theme-toggle-icon');
+    const text = document.getElementById('theme-toggle-text');
+    if (icon) {
+        icon.outerHTML = `<i id="theme-toggle-icon" data-lucide="${isDark ? 'sun' : 'moon'}" class="w-4 h-4"></i>`;
+    }
+    if (text) {
+        text.textContent = isDark ? 'Terang' : 'Malam';
+    }
+    if (btn) {
+        btn.title = isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Malam';
+    }
+    renderIcons();
+    if (showFeedback) {
+        showToast(isDark ? 'Mode Malam diaktifkan' : 'Mode Terang diaktifkan', 'info');
+    }
+}
+
+function toggleTheme() {
+    const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+    applyTheme(next, true);
+}
 
 // ============================================================
 // TUGAS BENDAHARA (OTOMATIS & MANUAL) + NOTIFIKASI MELAYANG

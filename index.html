@@ -18,12 +18,19 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=5.3_analisa_bukukas">
+    <link rel="stylesheet" href="assets/css/style.css?v=5.4_dark_light_mode">
+    <script>
+        try {
+            if (localStorage.getItem('ebendahara_theme') === 'dark') {
+                document.documentElement.classList.add('dark-mode');
+            }
+        } catch (e) {}
+    </script>
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=5.3_analisa_bukukas"></script>
-    <script src="assets/js/storage.js?v=5.3_analisa_bukukas"></script>
-    <script src="assets/js/auth.js?v=5.3_analisa_bukukas"></script>
+    <script src="assets/js/cloud-sync.js?v=5.4_dark_light_mode"></script>
+    <script src="assets/js/storage.js?v=5.4_dark_light_mode"></script>
+    <script src="assets/js/auth.js?v=5.4_dark_light_mode"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -82,8 +89,16 @@
                 </button>
             </nav>
 
-            <!-- 3. Sisi Kanan: Status Cloud, Backup, Mode Edit / Kunci Tampilan Ber-PIN, & Ubah PIN -->
-            <div class="flex items-center gap-2 shrink-0">
+            <!-- 3. Sisi Kanan: Mode Malam/Terang, Status Cloud, Backup, Mode Edit / Kunci Tampilan Ber-PIN, & Ubah PIN -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Tombol Mode Malam / Mode Terang -->
+                <button id="btn-toggle-theme" type="button" onclick="toggleTheme()"
+                    class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 flex items-center gap-1 transition shadow-sm cursor-pointer"
+                    title="Ganti Mode Malam / Terang">
+                    <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
+                    <span id="theme-toggle-text" class="hidden xl:inline">Malam</span>
+                </button>
+
                 <!-- Status Indikator Cloud Sync -->
                 <button id="btn-cloud-status" onclick="openModalCloudSync()"
                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 cursor-pointer"
@@ -1588,7 +1603,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=5.3_analisa_bukukas"></script>
+        <script src="assets/js/app.js?v=5.4_dark_light_mode"></script>
 </body>
 
 </html>

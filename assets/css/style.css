@@ -915,4 +915,179 @@ body {
     overflow-x: auto;
 }
 
+/* ============================================================
+   MODE MALAM (DARK MODE)
+   ============================================================ */
+@media screen {
+    html.dark-mode {
+        color-scheme: dark;
+    }
+    html.dark-mode body {
+        background-color: #0b1120 !important;
+        color: #e2e8f0 !important;
+    }
+    html.dark-mode #app-header,
+    html.dark-mode #toolbar-area,
+    html.dark-mode .bg-white,
+    html.dark-mode .stat-card,
+    html.dark-mode .modal-box,
+    html.dark-mode .mobile-card,
+    html.dark-mode .mobile-card-bk,
+    html.dark-mode .floating-notif-panel {
+        background-color: #162032 !important;
+        border-color: #293548 !important;
+        color: #e2e8f0;
+    }
+    html.dark-mode .bg-slate-50,
+    html.dark-mode .bg-slate-50\/70,
+    html.dark-mode .bg-slate-50\/80,
+    html.dark-mode .bg-slate-50\/60,
+    html.dark-mode .bg-slate-100,
+    html.dark-mode #floating-notif-body {
+        background-color: #0f172a !important;
+        border-color: #293548 !important;
+    }
+    html.dark-mode .kalkulator-box {
+        background: linear-gradient(135deg, #13223a 0%, #0f1a2e 100%) !important;
+        border-color: #1e3a5f !important;
+    }
+    html.dark-mode .text-slate-800,
+    html.dark-mode .text-slate-700 {
+        color: #f1f5f9 !important;
+    }
+    html.dark-mode .text-slate-600 {
+        color: #cbd5e1 !important;
+    }
+    html.dark-mode .text-slate-500,
+    html.dark-mode .text-slate-400 {
+        color: #94a3b8 !important;
+    }
+    html.dark-mode .border-slate-200,
+    html.dark-mode .border-slate-100,
+    html.dark-mode .border-slate-300,
+    html.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+        border-color: #293548 !important;
+    }
+    html.dark-mode input,
+    html.dark-mode select,
+    html.dark-mode textarea,
+    html.dark-mode .quick-input {
+        background-color: #0f172a !important;
+        border-color: #334155 !important;
+        color: #f1f5f9 !important;
+    }
+    html.dark-mode input::placeholder,
+    html.dark-mode textarea::placeholder {
+        color: #64748b !important;
+    }
+    html.dark-mode .tab-btn {
+        color: #94a3b8;
+    }
+    html.dark-mode .tab-btn:hover {
+        background: #1e293b;
+        color: #f1f5f9;
+    }
+    html.dark-mode .tab-btn.active {
+        background: #2563eb;
+        color: #ffffff;
+    }
+    html.dark-mode .btn-secondary {
+        background: #293548;
+        color: #e2e8f0;
+    }
+    html.dark-mode .btn-secondary:hover {
+        background: #334155;
+    }
+    html.dark-mode #btn-toggle-theme {
+        background-color: #1e293b !important;
+        border-color: #334155 !important;
+        color: #fbbf24 !important;
+    }
+
+    /* Tabel di Mode Malam */
+    html.dark-mode .matriks-table thead th,
+    html.dark-mode .bukukas-table thead th,
+    html.dark-mode .pinjaman-table thead th {
+        background: #0f172a !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+    html.dark-mode .matriks-table thead .col-no,
+    html.dark-mode .matriks-table thead .col-nama {
+        background: #0f172a !important;
+    }
+    html.dark-mode .matriks-table td,
+    html.dark-mode .bukukas-table td,
+    html.dark-mode .pinjaman-table td {
+        border-color: #293548 !important;
+    }
+    html.dark-mode .matriks-table .col-no,
+    html.dark-mode .matriks-table .col-nama {
+        background: #162032 !important;
+        color: #f1f5f9 !important;
+        border-right-color: #334155 !important;
+    }
+    html.dark-mode .matriks-table tbody tr:hover td,
+    html.dark-mode .bukukas-table tbody tr:hover td,
+    html.dark-mode .pinjaman-table tbody tr:hover td {
+        background-color: #1e2d44 !important;
+    }
+    html.dark-mode .matriks-table tbody tr.row-boyong td {
+        background-color: #1a1625 !important;
+    }
+    html.dark-mode .status-sudah {
+        background: #064e3b !important;
+        color: #6ee7b7 !important;
+    }
+    html.dark-mode .status-sudah:hover {
+        background: #065f46 !important;
+    }
+    html.dark-mode .status-belum {
+        background: #7f1d1d !important;
+        color: #fca5a5 !important;
+    }
+    html.dark-mode .status-belum:hover {
+        background: #991b1b !important;
+    }
+    html.dark-mode .status-kosong {
+        background: #162032 !important;
+        color: #64748b !important;
+    }
+    html.dark-mode .status-kosong:hover {
+        background: #1e293b !important;
+    }
+    html.dark-mode .col-debit {
+        color: #4ade80 !important;
+    }
+    html.dark-mode .col-kredit {
+        color: #f87171 !important;
+    }
+    html.dark-mode .col-saldo {
+        color: #60a5fa !important;
+    }
+    html.dark-mode .progress-bar-bg {
+        background: #293548;
+    }
+    html.dark-mode .mobile-bottom-nav {
+        background: rgba(15, 23, 42, 0.94);
+        border-top-color: #293548;
+    }
+    html.dark-mode .mobile-tab-btn {
+        color: #94a3b8;
+    }
+    html.dark-mode .mobile-tab-btn.active {
+        color: #60a5fa;
+        background: rgba(59, 130, 246, 0.16);
+    }
+
+    /* Pratinjau LPJ tetap bersih terbaca di Mode Malam */
+    html.dark-mode #modal-cetak .modal-box {
+        background: #ffffff !important;
+        color: #1e293b !important;
+    }
+    html.dark-mode #modal-cetak .modal-box .text-slate-800 {
+        color: #1e293b !important;
+    }
+}
+
 
