@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta id="meta-theme-color" name="theme-color" content="#ffffff">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -18,19 +19,21 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=5.4_dark_light_mode">
+    <link rel="stylesheet" href="assets/css/style.css?v=5.5_theme_sync">
     <script>
         try {
             if (localStorage.getItem('ebendahara_theme') === 'dark') {
                 document.documentElement.classList.add('dark-mode');
+                var mt = document.getElementById('meta-theme-color');
+                if (mt) mt.setAttribute('content', '#0b1120');
             }
         } catch (e) {}
     </script>
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=5.4_dark_light_mode"></script>
-    <script src="assets/js/storage.js?v=5.4_dark_light_mode"></script>
-    <script src="assets/js/auth.js?v=5.4_dark_light_mode"></script>
+    <script src="assets/js/cloud-sync.js?v=5.5_theme_sync"></script>
+    <script src="assets/js/storage.js?v=5.5_theme_sync"></script>
+    <script src="assets/js/auth.js?v=5.5_theme_sync"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -1603,7 +1606,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=5.4_dark_light_mode"></script>
+        <script src="assets/js/app.js?v=5.5_theme_sync"></script>
 </body>
 
 </html>

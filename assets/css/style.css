@@ -916,9 +916,21 @@ body {
 }
 
 /* ============================================================
-   MODE MALAM (DARK MODE)
+   MODE MALAM (DARK MODE) — SINKRON & HARMONIS
    ============================================================ */
 @media screen {
+    body,
+    #app-header,
+    #toolbar-area,
+    .stat-card,
+    .modal-box,
+    .mobile-card,
+    .mobile-card-bk,
+    .mobile-bottom-nav,
+    .kalkulator-box {
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.15s ease;
+    }
+
     html.dark-mode {
         color-scheme: dark;
     }
@@ -926,7 +938,11 @@ body {
         background-color: #0b1120 !important;
         color: #e2e8f0 !important;
     }
-    html.dark-mode #app-header,
+    html.dark-mode #app-header {
+        background-color: rgba(15, 23, 42, 0.94) !important;
+        backdrop-filter: blur(10px);
+        border-color: #263244 !important;
+    }
     html.dark-mode #toolbar-area,
     html.dark-mode .bg-white,
     html.dark-mode .stat-card,
@@ -951,6 +967,8 @@ body {
         background: linear-gradient(135deg, #13223a 0%, #0f1a2e 100%) !important;
         border-color: #1e3a5f !important;
     }
+
+    /* Teks Netral */
     html.dark-mode .text-slate-800,
     html.dark-mode .text-slate-700 {
         color: #f1f5f9 !important;
@@ -968,6 +986,109 @@ body {
     html.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
         border-color: #293548 !important;
     }
+
+    /* Permukaan & Badge Berwarna (Selaras di Mode Malam) */
+    html.dark-mode .bg-blue-50,
+    html.dark-mode .bg-blue-50\/70,
+    html.dark-mode .bg-blue-100 {
+        background-color: rgba(37, 99, 235, 0.16) !important;
+        border-color: rgba(59, 130, 246, 0.35) !important;
+    }
+    html.dark-mode .bg-emerald-50,
+    html.dark-mode .bg-emerald-50\/40,
+    html.dark-mode .bg-emerald-50\/30,
+    html.dark-mode .bg-emerald-100,
+    html.dark-mode .bg-green-100 {
+        background-color: rgba(16, 185, 129, 0.16) !important;
+        border-color: rgba(16, 185, 129, 0.35) !important;
+    }
+    html.dark-mode .bg-amber-50,
+    html.dark-mode .bg-amber-50\/40,
+    html.dark-mode .bg-amber-50\/50,
+    html.dark-mode .bg-amber-50\/60,
+    html.dark-mode .bg-amber-100 {
+        background-color: rgba(245, 158, 11, 0.16) !important;
+        border-color: rgba(245, 158, 11, 0.35) !important;
+    }
+    html.dark-mode .bg-rose-50,
+    html.dark-mode .bg-rose-50\/70,
+    html.dark-mode .bg-rose-50\/50,
+    html.dark-mode .bg-rose-50\/30,
+    html.dark-mode .bg-rose-100,
+    html.dark-mode .bg-red-50,
+    html.dark-mode .bg-red-100 {
+        background-color: rgba(244, 63, 94, 0.16) !important;
+        border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+    html.dark-mode .bg-indigo-50,
+    html.dark-mode .bg-indigo-100,
+    html.dark-mode .bg-purple-100 {
+        background-color: rgba(99, 102, 241, 0.18) !important;
+        border-color: rgba(129, 140, 248, 0.35) !important;
+    }
+
+    html.dark-mode .border-blue-200 { border-color: rgba(59, 130, 246, 0.35) !important; }
+    html.dark-mode .border-emerald-200,
+    html.dark-mode .border-emerald-300 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    html.dark-mode .border-amber-200,
+    html.dark-mode .border-amber-300 { border-color: rgba(245, 158, 11, 0.35) !important; }
+    html.dark-mode .border-rose-200,
+    html.dark-mode .border-red-200 { border-color: rgba(244, 63, 94, 0.35) !important; }
+    html.dark-mode .border-indigo-200 { border-color: rgba(129, 140, 248, 0.35) !important; }
+
+    html.dark-mode .text-blue-600,
+    html.dark-mode .text-blue-700,
+    html.dark-mode .text-blue-800,
+    html.dark-mode .text-blue-900 { color: #93c5fd !important; }
+    html.dark-mode .text-emerald-600,
+    html.dark-mode .text-emerald-700,
+    html.dark-mode .text-green-600 { color: #6ee7b7 !important; }
+    html.dark-mode .text-amber-600,
+    html.dark-mode .text-amber-700,
+    html.dark-mode .text-amber-800,
+    html.dark-mode .text-amber-900 { color: #fcd34d !important; }
+    html.dark-mode .text-rose-500,
+    html.dark-mode .text-rose-600,
+    html.dark-mode .text-rose-700,
+    html.dark-mode .text-rose-800,
+    html.dark-mode .text-red-500,
+    html.dark-mode .text-red-600,
+    html.dark-mode .text-red-700 { color: #fda4af !important; }
+    html.dark-mode .text-indigo-600,
+    html.dark-mode .text-indigo-700,
+    html.dark-mode .text-purple-700 { color: #c4b5fd !important; }
+
+    /* Badge & Tombol Aksi di Mode Malam */
+    html.dark-mode .badge-lunas {
+        background: rgba(16, 185, 129, 0.22);
+        color: #6ee7b7;
+    }
+    html.dark-mode .badge-kurang {
+        background: rgba(245, 158, 11, 0.22);
+        color: #fcd34d;
+    }
+    html.dark-mode .badge-status-boyong,
+    html.dark-mode .badge-boyong {
+        background: rgba(245, 158, 11, 0.2);
+        color: #fcd34d;
+        border-color: rgba(245, 158, 11, 0.35);
+    }
+    html.dark-mode .btn-success {
+        background: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+    }
+    html.dark-mode .btn-success:hover {
+        background: rgba(16, 185, 129, 0.32);
+    }
+    html.dark-mode .btn-danger {
+        background: rgba(244, 63, 94, 0.2);
+        color: #fda4af;
+    }
+    html.dark-mode .btn-danger:hover {
+        background: rgba(244, 63, 94, 0.32);
+    }
+
+    /* Input & Select */
     html.dark-mode input,
     html.dark-mode select,
     html.dark-mode textarea,
@@ -1079,13 +1200,23 @@ body {
         color: #60a5fa;
         background: rgba(59, 130, 246, 0.16);
     }
+    html.dark-mode ::-webkit-scrollbar-track { background: #0f172a; }
+    html.dark-mode ::-webkit-scrollbar-thumb { background: #334155; }
+    html.dark-mode ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
-    /* Pratinjau LPJ tetap bersih terbaca di Mode Malam */
+    /* Pratinjau LPJ tetap bersih seperti kertas putih di Mode Malam */
     html.dark-mode #modal-cetak .modal-box {
         background: #ffffff !important;
         color: #1e293b !important;
     }
-    html.dark-mode #modal-cetak .modal-box .text-slate-800 {
+    html.dark-mode #modal-cetak .modal-box .text-slate-800,
+    html.dark-mode #modal-cetak .modal-box .text-slate-700,
+    html.dark-mode #modal-cetak .modal-box .text-slate-600,
+    html.dark-mode #modal-cetak .modal-box .text-slate-500 {
+        color: #334155 !important;
+    }
+    html.dark-mode #modal-cetak .print-table td {
+        border-color: #475569 !important;
         color: #1e293b !important;
     }
 }

@@ -2380,6 +2380,10 @@ function getCurrentTheme() {
 function applyTheme(theme, showFeedback = false) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('dark-mode', isDark);
+    const metaTheme = document.getElementById('meta-theme-color');
+    if (metaTheme) {
+        metaTheme.setAttribute('content', isDark ? '#0b1120' : '#ffffff');
+    }
     try {
         localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
     } catch (e) {}
@@ -2406,6 +2410,13 @@ function toggleTheme() {
     const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
     applyTheme(next, true);
 }
+
+// Sinkronkan tema antar tab browser secara langsung
+window.addEventListener('storage', (e) => {
+    if (e.key === THEME_STORAGE_KEY) {
+        applyTheme(getCurrentTheme(), false);
+    }
+});
 
 // ============================================================
 // TUGAS BENDAHARA (OTOMATIS & MANUAL) + NOTIFIKASI MELAYANG
