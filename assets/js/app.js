@@ -1884,7 +1884,8 @@ function prosesCicilan() {
 
     try {
         const res = Storage.cicilPinjaman(id, jumlah, tgl);
-        showToast(res.lunas ? 'Pinjaman telah LUNAS & pengembalian otomatis masuk ke Buku Kas (Debit)!' : 'Pengembalian pinjaman berhasil dicatat & masuk ke Buku Kas (Debit)', res.lunas ? 'success' : 'info');
+        const extraMsg = res.syncedFutureCount > 0 ? ' & saldo awal tahun ajaran berikutnya otomatis diperbarui!' : '';
+        showToast((res.lunas ? 'Pinjaman telah LUNAS & pengembalian otomatis masuk ke Buku Kas (Debit)' : 'Pengembalian pinjaman berhasil dicatat & masuk ke Buku Kas (Debit)') + extraMsg, res.lunas ? 'success' : 'info');
         closeModal('modal-cicil');
         loadPinjaman();
         loadBukuKas();

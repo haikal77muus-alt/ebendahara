@@ -676,7 +676,8 @@ const Storage = {
                     debit: saldoAkhir,
                     kredit: 0,
                     bukti: '-',
-                    urutan: 1
+                    urutan: 1,
+                    ref_saldo_dari_periode_id: parseInt(dari_periode_id, 10)
                 });
             }
         }
@@ -1257,8 +1258,60 @@ const Storage = {
             urutan: nextUrutan
         };
         db.buku_kas.push(newRecord);
+        this._cascadeSaldoAwalToFuturePeriodes(db, pid);
         this.saveData(db);
         return newRecord;
+    },
+
+    _calcPeriodeSaldo(db, periodeId) {
+        const pid = parseInt(periodeId, 10);
+        return (db.buku_kas || [])
+            .filter(b => b.periode_id === pid)
+            .reduce((sum, r) => sum + (parseFloat(r.debit) || 0) - (parseFloat(r.kredit) || 0), 0);
+    },
+
+    /**
+     * Sinkronisasi Saldo Awal otomatis ke periode-periode berikutnya:
+     * Jika saldo periode sebelumnya berubah (misal pinjaman tahun lalu dicicil/lunas),
+     * baris saldo pindahan di tahun ajaran berikutnya otomatis disesuaikan berantai.
+     */
+    _cascadeSaldoAwalToFuturePeriodes(db, sourcePeriodeId) {
+        const srcId = parseInt(sourcePeriodeId, 10);
+        if (!srcId || !Array.isArray(db.periode) || !Array.isArray(db.buku_kas)) return 0;
+
+        const sortedPeriodes = [...db.periode].sort((a, b) => a.id - b.id);
+        let prevPid = srcId;
+        let prevSaldo = this._calcPeriodeSaldo(db, prevPid);
+        let updatedCount = 0;
+
+        for (let i = 0; i < sortedPeriodes.length; i++) {
+            const p = sortedPeriodes[i];
+            if (p.id <= srcId) continue;
+
+            const bkList = db.buku_kas
+                .filter(b => b.periode_id === p.id)
+                .sort((a, b) => (a.urutan || 0) - (b.urutan || 0) || a.id - b.id);
+
+            let carryRow = bkList.find(b => b.ref_saldo_dari_periode_id === prevPid);
+            if (!carryRow && bkList.length > 0) {
+                const first = bkList[0];
+                if (/^(saldo awal|total hasil tahun ajaran|sisa tahun ajaran)/i.test(String(first.nama_barang || '').trim())) {
+                    carryRow = first;
+                }
+            }
+
+            if (carryRow) {
+                carryRow.ref_saldo_dari_periode_id = prevPid;
+                carryRow.debit = prevSaldo >= 0 ? prevSaldo : 0;
+                carryRow.kredit = prevSaldo < 0 ? Math.abs(prevSaldo) : 0;
+                updatedCount++;
+            }
+
+            prevPid = p.id;
+            prevSaldo = this._calcPeriodeSaldo(db, p.id);
+        }
+
+        return updatedCount;
     },
 
     updateBukuKas({ id, tanggal, nama_barang, keterangan, debit, kredit, bukti }) {
@@ -1271,6 +1324,7 @@ const Storage = {
         item.debit = parseFloat(debit) || 0;
         item.kredit = parseFloat(kredit) || 0;
         item.bukti = bukti || '-';
+        this._cascadeSaldoAwalToFuturePeriodes(db, item.periode_id);
         this.saveData(db);
         return item;
     },
@@ -1280,7 +1334,9 @@ const Storage = {
         const targetId = parseInt(id);
         const item = db.buku_kas.find(b => b.id === targetId);
         if (!item) throw new Error('Data buku kas tidak ditemukan!');
+        const pid = item.periode_id;
         db.buku_kas = db.buku_kas.filter(b => b.id !== targetId);
+        this._cascadeSaldoAwalToFuturePeriodes(db, pid);
         this.saveData(db);
         return item;
     },
@@ -1347,6 +1403,7 @@ const Storage = {
             });
         }
 
+        this._cascadeSaldoAwalToFuturePeriodes(db, pid);
         this.saveData(db);
         return newRecord;
     },
@@ -1387,8 +1444,9 @@ const Storage = {
             });
         }
 
+        const syncedFutureCount = this._cascadeSaldoAwalToFuturePeriodes(db, parseInt(item.periode_id));
         this.saveData(db);
-        return { item, lunas: isLunas };
+        return { item, lunas: isLunas, syncedFutureCount };
     },
 
     updatePinjaman({ id, tanggal, nama_peminjam, keperluan, total_ambil, tanda_bukti }) {
@@ -1425,6 +1483,7 @@ const Storage = {
             });
         }
 
+        this._cascadeSaldoAwalToFuturePeriodes(db, parseInt(item.periode_id));
         this.saveData(db);
         return item;
     },
@@ -1434,11 +1493,13 @@ const Storage = {
         const targetId = parseInt(id);
         const item = db.pinjaman.find(p => p.id === targetId);
         if (!item) throw new Error('Pinjaman tidak ditemukan!');
+        const pid = parseInt(item.periode_id);
         db.pinjaman = db.pinjaman.filter(p => p.id !== targetId);
         // Hapus juga transaksi buku kas otomatis yang terhubung dengan pinjaman ini
         if (Array.isArray(db.buku_kas)) {
             db.buku_kas = db.buku_kas.filter(b => b.ref_pinjaman_id !== targetId);
         }
+        this._cascadeSaldoAwalToFuturePeriodes(db, pid);
         this.saveData(db);
         return item;
     },
