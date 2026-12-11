@@ -877,8 +877,12 @@ const Storage = {
                             if (!s.tgl_boyong) s.tgl_boyong = today;
                             if (!s.alasan_boyong) s.alasan_boyong = 'Lulus (Kelas Akhir)';
                         }
-                    } else if (/\blulus\b/i.test(rollingKelas)) {
-                        s.kamar_kelas = rollingKelas;
+                    } else {
+                        // Jika santri boyong di periode lanjutan dan kelasnya masih kosong/'Kamar Asrama' atau baru lulus, tetap sinkronkan kelasnya
+                        const kCur = String(s.kamar_kelas || '').trim();
+                        if (!kCur || kCur === 'Kamar Asrama' || kCur === '-' || /\blulus\b/i.test(rollingKelas)) {
+                            s.kamar_kelas = rollingKelas;
+                        }
                     }
                 }
             }
