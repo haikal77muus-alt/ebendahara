@@ -19,7 +19,7 @@
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="shortcut icon" href="favicon.ico">
     <link rel="apple-touch-icon" href="assets/img/favicon.png">
-    <link rel="stylesheet" href="assets/css/style.css?v=5.7_cascade_saldo">
+    <link rel="stylesheet" href="assets/css/style.css?v=5.8_pinjaman_badge">
     <script>
         try {
             if (localStorage.getItem('ebendahara_theme') === 'dark') {
@@ -31,9 +31,9 @@
     </script>
 
     <!-- Cloud Sync Otomatis (Firebase REST), IndexedDB Dual Storage, & Keamanan Ber-PIN -->
-    <script src="assets/js/cloud-sync.js?v=5.7_cascade_saldo"></script>
-    <script src="assets/js/storage.js?v=5.7_cascade_saldo"></script>
-    <script src="assets/js/auth.js?v=5.7_cascade_saldo"></script>
+    <script src="assets/js/cloud-sync.js?v=5.8_pinjaman_badge"></script>
+    <script src="assets/js/storage.js?v=5.8_pinjaman_badge"></script>
+    <script src="assets/js/auth.js?v=5.8_pinjaman_badge"></script>
 </head>
 
 <body class="bg-slate-100 text-slate-800">
@@ -79,10 +79,11 @@
                     <i data-lucide="book-open" class="w-4 h-4"></i>
                     <span class="hidden md:inline">Buku Kas</span>
                 </button>
-                <button class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5"
+                <button class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 relative"
                     data-tab="pinjaman" onclick="switchTab('pinjaman')">
                     <i data-lucide="hand-coins" class="w-4 h-4"></i>
                     <span class="hidden md:inline">Pinjaman</span>
+                    <span id="nav-pinjaman-badge" class="hidden px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white leading-tight">0</span>
                 </button>
                 <button class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 relative"
                     data-tab="tugas" onclick="switchTab('tugas')">
@@ -1594,9 +1595,10 @@
                 <i data-lucide="book-open" class="w-5 h-5"></i>
                 <span>Buku Kas</span>
             </button>
-            <button class="mobile-tab-btn tab-btn" data-tab="pinjaman" onclick="switchTab('pinjaman')">
+            <button class="mobile-tab-btn tab-btn relative" data-tab="pinjaman" onclick="switchTab('pinjaman')">
                 <i data-lucide="hand-coins" class="w-5 h-5"></i>
                 <span>Pinjaman</span>
+                <span id="mobile-pinjaman-badge" class="hidden absolute top-0.5 right-2 px-1 min-w-[15px] h-[15px] text-[9px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">0</span>
             </button>
             <button class="mobile-tab-btn tab-btn relative" data-tab="tugas" onclick="switchTab('tugas')">
                 <i data-lucide="clipboard-check" class="w-5 h-5"></i>
@@ -1606,7 +1608,7 @@
         </nav>
 
         <!-- Application Core Scripts -->
-        <script src="assets/js/app.js?v=5.7_cascade_saldo"></script>
+        <script src="assets/js/app.js?v=5.8_pinjaman_badge"></script>
 </body>
 
 </html>

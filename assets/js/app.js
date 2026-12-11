@@ -1681,6 +1681,7 @@ function loadPinjaman() {
     const pjResult = Storage.getPinjaman(activePeriodeId);
     pinjamanData = pjResult.data;
     renderPinjamanTable();
+    if (typeof refreshTugasBadgesAndNotif === 'function') refreshTugasBadgesAndNotif(false);
 }
 
 function renderPinjamanTable() {
@@ -2801,13 +2802,26 @@ function refreshTugasBadgesAndNotif(autoOpenIfImportant = false) {
     const manualPending = manualList.filter(t => !t.is_done);
     const totalPendingTasks = autoUrgent.length + manualPending.length;
 
-    // Update badge di tab Desktop & Mobile
+    // Update badge di tab Desktop & Mobile (Tugas + Pinjaman Belum Lunas)
     const navBadge = document.getElementById('nav-tugas-badge');
     const mobBadge = document.getElementById('mobile-tugas-badge');
     [navBadge, mobBadge].forEach(el => {
         if (!el) return;
         if (totalPendingTasks > 0) {
             el.textContent = totalPendingTasks;
+            el.classList.remove('hidden');
+        } else {
+            el.classList.add('hidden');
+        }
+    });
+
+    const jmlPinjamBelumLunas = (pj.data || []).filter(p => (parseFloat(p.total_kembali) || 0) < (parseFloat(p.total_ambil) || 0)).length;
+    const navPinjBadge = document.getElementById('nav-pinjaman-badge');
+    const mobPinjBadge = document.getElementById('mobile-pinjaman-badge');
+    [navPinjBadge, mobPinjBadge].forEach(el => {
+        if (!el) return;
+        if (jmlPinjamBelumLunas > 0) {
+            el.textContent = jmlPinjamBelumLunas;
             el.classList.remove('hidden');
         } else {
             el.classList.add('hidden');
